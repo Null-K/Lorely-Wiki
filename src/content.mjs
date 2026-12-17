@@ -1,0 +1,366 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import MarkdownIt from 'markdown-it';
+import { parse as parseYaml } from 'yaml';
+
+const CALLOUTS = new Map([
+  ['NOTE', ['note', '备注']], ['TIP', ['tip', '技巧']],
+  ['IMPORTANT', ['important', '重要']], ['WARNING', ['warning', '警告']],
+  ['CAUTION', ['caution', '注意']],
+]);
+
+function fail(file, message) {
+  throw new Error(`${file}: ${message}`);
+}
+
+// Published slugs become directory names on both the build and hosting systems.
+const windowsDevice = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
+
+function slugFor(file) {
+  const slug = path.basename(file).slice(0, -'.md'.length);
+  if (!slug || slug === '.' || slug === '..') fail(file, 'filename must produce a non-empty wiki slug');
+  if (slug.trim() !== slug || slug.endsWith('.') || /[\x00-\x1f<>:"/\\|?*]/.test(slug) || windowsDevice.test(slug)) {
+    fail(file, 'invalid wiki slug: use a portable directory name without edge whitespace or a trailing dot');
+  }
+  if (slug.toLowerCase() === 'index.html') fail(file, 'index.html is reserved for static page routing');
+  return slug;
+}
+
+function listMarkdownFiles(root) {
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) return listMarkdownFiles(full);
+    return entry.isFile() && entry.name.toLowerCase().endsWith('.md') ? [full] : [];
+  }).sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+function parseDocument(source, file) {
+  source = source.replace(/^\uFEFF/, '');
+  if (!source.startsWith('---\n') && !source.startsWith('---\r\n')) {
+    return { data: {}, body: source };
+  }
+  const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) fail(file, 'malformed YAML frontmatter (expected closing ---)');
+  let data;
+  try {
+    data = parseYaml(match[1], { uniqueKeys: true });
+  } catch (error) {
+    fail(file, `invalid YAML frontmatter: ${error.message}`);
+  }
+  if (data == null) data = {};
+  if (typeof data !== 'object' || Array.isArray(data)) fail(file, 'frontmatter must be a YAML mapping');
+  return { data, body: source.slice(match[0].length) };
+}
+
+function stringField(data, key, file, fallback = '') {
+  if (data[key] == null) return fallback;
+  if (typeof data[key] !== 'string') fail(file, `"${key}" must be a string`);
+  return data[key].trim();
+}
+
+function stringList(data, key, file) {
+  if (data[key] == null) return [];
+  if (!Array.isArray(data[key]) || data[key].some((value) => typeof value !== 'string')) {
+    fail(file, `"${key}" must be a list of strings`);
+  }
+  return data[key].map((value) => value.trim()).filter(Boolean);
+}
+
+function normalizeImage(value, file, field = 'image') {
+  if (value === '') return '';
+  if (typeof value !== 'string') fail(file, `"${field}" must be a path string`);
+  const clean = value.trim().replaceAll('\\', '/').replace(/^\/+/, '');
+  if (!clean || /[?#:]|[\x00-\x1f]/.test(clean) || clean.split('/').includes('..')) fail(file, `"${field}" must be a path inside public/`);
+  return clean;
+}
+
+function headingId(text) {
+  return text.trim().toLocaleLowerCase().replace(/<[^>]*>/g, '').replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/\s+/g, '-');
+}
+
+function inlineText(token) {
+  return (token.children ?? []).map((child) => {
+    if (child.type === 'text' || child.type === 'code_inline' || child.type === 'image') return child.content;
+    if (child.type === 'softbreak' || child.type === 'hardbreak') return ' ';
+    return '';
+  }).join('').trim();
+}
+
+function installWikiLinkRule(md, lookup, base) {
+  md.inline.ruler.before('link', 'wiki_link', (state, silent) => {
+    const start = state.pos;
+    if (state.src.charCodeAt(start) !== 0x5b || state.src.charCodeAt(start + 1) !== 0x5b) return false;
+    const end = state.src.indexOf(']]', start + 2);
+    if (end < 0 || end + 2 > state.posMax) return false;
+    const raw = state.src.slice(start + 2, end).trim();
+    const separator = raw.indexOf('|');
+    const target = (separator < 0 ? raw : raw.slice(0, separator)).trim();
+    const label = (separator < 0 ? target : raw.slice(separator + 1).trim()) || target;
+    if (!target) return false;
+    state.pos = end + 2;
+    if (silent) return true;
+    const entry = lookup.get(target.toLocaleLowerCase());
+    if (entry) {
+      const open = state.push('link_open', 'a', 1);
+      open.attrSet('href', `${base}wiki/${encodeURIComponent(entry.slug)}/`);
+      open.attrSet('class', 'wiki-link');
+      open.attrSet('data-slug', entry.slug);
+      const text = state.push('text', '', 0);
+      text.content = label;
+      state.push('link_close', 'a', -1);
+    } else {
+      const open = state.push('wiki_missing_open', 'span', 1);
+      open.attrSet('class', 'wiki-missing');
+      open.attrSet('data-target', target);
+      open.attrSet('title', '词条尚未发布');
+      const text = state.push('text', '', 0);
+      text.content = label;
+      state.push('wiki_missing_close', 'span', -1);
+    }
+    return true;
+  });
+}
+
+function createMarkdown(entry, lookup, base) {
+  const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+  installWikiLinkRule(md, lookup, base);
+
+  md.core.ruler.push('wiki_heading_ids', (state) => {
+    const used = new Set(['app', 'main-content', 'sidebar', 'recipe', 'overlay-root', 'toast', 'search-dialog', 'global-search', 'search-caption', 'search-results']);
+    for (let index = 0; index < state.tokens.length; index += 1) {
+      const token = state.tokens[index];
+      if (token.type !== 'heading_open') continue;
+      const inline = state.tokens[index + 1];
+      const title = inline ? inlineText(inline) || inline.content : '';
+      const rootId = headingId(title) || 'section';
+      const anchor = /^search-result-\d+$/.test(rootId) ? rootId + '-section' : rootId;
+      let id = anchor;
+      let suffix = 2;
+      while (used.has(id)) id = `${anchor}-${suffix++}`;
+      used.add(id);
+      token.attrSet('id', id);
+      if (Number(token.tag.slice(1)) >= 2) entry.toc.push({ id, text: title, level: Number(token.tag.slice(1)) });
+    }
+  });
+
+  md.core.ruler.push('wiki_callouts', (state) => {
+    for (let i = 0; i < state.tokens.length; i += 1) {
+      const open = state.tokens[i];
+      if (open.type !== 'blockquote_open') continue;
+      let inline;
+      for (let j = i + 1; j < state.tokens.length && state.tokens[j].type !== 'blockquote_close'; j += 1) {
+        if (state.tokens[j].type === 'inline') {
+          inline = state.tokens[j];
+          break;
+        }
+      }
+      if (!inline || inline.type !== 'inline') continue;
+      const match = inline.content.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\s*\n)?/i);
+      if (!match) continue;
+      const kind = match[1].toUpperCase();
+      const [slug, label] = CALLOUTS.get(kind);
+      open.attrSet('class', `callout callout-${slug}`);
+      inline.content = inline.content.slice(match[0].length);
+      const children = inline.children ?? [];
+      let firstText = children.find((token) => token.type === 'text');
+      if (firstText && /^\s*\[!/.test(firstText.content)) firstText.content = firstText.content.replace(/^\s*\[![A-Z]+\]\s*/, '');
+      const titleOpen = new state.Token('html_inline', '', 0);
+      titleOpen.content = `<strong class="callout-title">${label}</strong> `;
+      children.unshift(titleOpen);
+    }
+  });
+
+  md.core.ruler.push('wiki_links_and_images', (state) => {
+    for (const block of state.tokens) {
+      if (block.type !== 'inline' || !block.children) continue;
+      for (const token of block.children) {
+        if (token.type === 'link_open') {
+          // Only rendered links contribute backlinks, never markup in image alt text.
+          const wikiSlug = token.attrGet('data-slug');
+          if (wikiSlug) {
+            entry._wikiLinks.add(wikiSlug);
+            continue;
+          }
+          const href = token.attrGet('href') ?? '';
+          const target = resolveMarkdownLink(entry, href);
+          if (!target) continue;
+          token.attrSet('href', `${target.url}${target.query}${target.hash}`);
+          token.attrSet('class', 'wiki-link');
+          token.attrSet('data-slug', target.slug);
+          entry._wikiLinks.add(target.slug);
+        }
+        if (token.type === 'image') {
+          token.attrSet('loading', 'lazy');
+          token.attrSet('decoding', 'async');
+          const src = token.attrGet('src') ?? '';
+          if (src.startsWith('/') && !src.startsWith('//')) {
+            const clean = src.replace(/^\/+/, '');
+            token.attrSet('src', clean.startsWith(base.replace(/^\/+|\/+$/g, '') + '/') ? `/${clean}` : `${base}${clean}`);
+          }
+        }
+      }
+    }
+  });
+
+  md.renderer.rules.table_open = () => '<div class="table-wrap"><table>\n';
+  md.renderer.rules.table_close = () => '</table></div>\n';
+  return md;
+}
+
+function resolveMarkdownLink(entry, href) {
+  if (!href || /^(?:[a-z]+:|\/\/|#)/i.test(href)) return null;
+  const match = href.match(/^([^?#]+\.md)(\?[^#]*)?(#.*)?$/i);
+  if (!match) return null;
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+  const sourcePath = path.resolve(path.dirname(entry.file), decodedPath);
+  const target = entry._byFile.get(sourcePath.toLocaleLowerCase());
+  if (!target) return null;
+  return { ...target, query: match[2] ?? '', hash: match[3] ?? '' };
+}
+
+function stripLeadingH1(body) {
+  const tokens = new MarkdownIt({ html: false }).parse(body, {});
+  const first = tokens[0];
+  if (first?.type !== 'heading_open' || first.tag !== 'h1' || !first.map) return body.trim();
+  const lines = body.split(/\r?\n/);
+  return lines.slice(first.map[1]).join('\n').trim();
+}
+
+function inferTitle(body) {
+  const tokens = new MarkdownIt({ html: false }).parse(body, {});
+  const index = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1');
+  return index >= 0 ? inlineText(tokens[index + 1]) : '';
+}
+
+function inferSummary(body) {
+  const text = body.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => label || target);
+  const tokens = new MarkdownIt({ html: false }).parse(text, {});
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (tokens[index].type !== 'paragraph_open') continue;
+    const inline = tokens[index + 1];
+    if (inline?.type !== 'inline') continue;
+    const summary = inlineText(inline).replace(/\s+/g, ' ').trim();
+    if (summary) return summary;
+  }
+  return '';
+}
+
+function validDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function validateStats(stats, file) {
+  if (typeof stats !== 'object' || stats === null || Array.isArray(stats)) fail(file, '"stats" must be a YAML mapping');
+  for (const [key, value] of Object.entries(stats)) {
+    if (!key.trim() || !['string', 'number', 'boolean'].includes(typeof value) || (typeof value === 'number' && !Number.isFinite(value))) {
+      fail(file, '"stats" values must be strings, finite numbers, or booleans');
+    }
+  }
+  return stats;
+}
+
+function normalizeRecipe(value, file) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) fail(file, '"recipe" must be a list of { item, count } entries');
+  return value.map((part, index) => {
+    if (!part || typeof part !== 'object' || typeof part.item !== 'string') fail(file, `"recipe[${index}]" needs an item slug`);
+    const count = part.count ?? 1;
+    if (!Number.isSafeInteger(count) || count < 1) fail(file, `"recipe[${index}].count" must be a positive integer`);
+    return { item: part.item.trim(), count };
+  });
+}
+
+/** Read Markdown entries and build a linkable static-wiki content index. */
+export function loadContent({ dir, categories, base = '/' }) {
+  if (!path.isAbsolute(dir)) throw new Error('loadContent: "dir" must be an absolute path');
+  if (!Array.isArray(categories)) throw new Error('loadContent: "categories" must be a list');
+  if (typeof base !== 'string' || !base.startsWith('/') || !base.endsWith('/')) {
+    throw new Error('loadContent: "base" must start and end with /, such as /wiki/');
+  }
+  const categoryIds = new Set();
+  const files = [];
+  for (const category of categories) {
+    if (!category || typeof category.id !== 'string' || !category.id.trim()) throw new Error('loadContent: each category needs a non-empty id');
+    if (!/^[\p{L}\p{N}_-]+$/u.test(category.id) || windowsDevice.test(category.id)) throw new Error(`loadContent: invalid category id "${category.id}"`);
+    const key = category.id.toLowerCase();
+    if (categoryIds.has(key)) throw new Error(`loadContent: duplicate category id "${category.id}"`);
+    categoryIds.add(key);
+    for (const file of listMarkdownFiles(path.join(dir, category.id))) files.push({ file, category: category.id });
+  }
+
+  const entries = [];
+  const bySlug = new Map();
+  const byFile = new Map();
+  for (const { file, category } of files) {
+    const slug = slugFor(file);
+    const { data, body } = parseDocument(fs.readFileSync(file, 'utf8'), file);
+    if (data.draft === true || data.draft === 'true') continue;
+    const key = slug.toLocaleLowerCase();
+    if (bySlug.has(key)) fail(file, `duplicate slug "${slug}" (also used by ${bySlug.get(key).file})`);
+    const rawTitle = stringField(data, 'title', file);
+    const firstH1 = inferTitle(body);
+    const title = rawTitle || firstH1 || slug;
+    const summary = stringField(data, 'summary', file) || inferSummary(body);
+    const tags = stringList(data, 'tags', file);
+    const aliases = stringList(data, 'aliases', file);
+    const sprite = normalizeImage(data.sprite ?? '', file, 'sprite');
+    const image = normalizeImage(data.image ?? '', file);
+    const rarity = stringField(data, 'rarity', file);
+    const updated = stringField(data, 'updated', file);
+    if (updated && !validDate(updated)) fail(file, '"updated" must be a real date in YYYY-MM-DD format');
+    const featured = data.featured ?? 0;
+    if (!Number.isFinite(featured) || featured < 0) fail(file, '"featured" must be a non-negative number');
+    const stats = validateStats(data.stats ?? {}, file);
+    const recipe = normalizeRecipe(data.recipe, file);
+    const entry = {
+      slug, category, title, summary, tags, aliases, image, sprite, rarity, stats, recipe, updated, featured,
+      html: '', toc: [], text: stripLeadingH1(body), links: [], backlinks: [],
+      url: `${base}wiki/${encodeURIComponent(slug)}/`, file, _wikiLinks: new Set(), _byFile: byFile,
+    };
+    entries.push(entry);
+    bySlug.set(key, entry);
+    byFile.set(path.resolve(file).toLocaleLowerCase(), entry);
+  }
+
+  const lookup = new Map();
+  for (const entry of entries) {
+    for (const alias of [entry.slug, entry.title, ...entry.aliases]) {
+      const key = alias.toLocaleLowerCase();
+      const existing = lookup.get(key);
+      if (existing && existing !== entry) fail(entry.file, `ambiguous slug/title/alias "${alias}" also used by ${existing.file}`);
+      lookup.set(key, entry);
+    }
+  }
+
+  for (const entry of entries) {
+    const md = createMarkdown(entry, lookup, base);
+    entry.html = md.render(entry.text);
+    for (const part of entry.recipe) {
+      const ingredient = bySlug.get(part.item.toLocaleLowerCase());
+      if (!ingredient) fail(entry.file, `recipe item "${part.item}" does not match a published slug`);
+      part.item = ingredient.slug;
+      entry._wikiLinks.add(ingredient.slug);
+    }
+  }
+
+  for (const entry of entries) {
+    entry.links = [...entry._wikiLinks];
+    for (const slug of entry.links) {
+      const target = bySlug.get(slug.toLocaleLowerCase());
+      if (target && !target.backlinks.includes(entry.slug)) target.backlinks.push(entry.slug);
+    }
+    delete entry.file;
+    delete entry._wikiLinks;
+    delete entry._byFile;
+  }
+  return entries;
+}
