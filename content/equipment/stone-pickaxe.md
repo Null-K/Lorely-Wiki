@@ -10,11 +10,6 @@ stats:
   耐久度: 131
   采掘等级: 石
   堆叠上限: 1
-recipe:
-  - item: cobblestone
-    count: 3
-  - item: stick
-    count: 2
 ---
 # 石镐
 
@@ -22,7 +17,14 @@ recipe:
 
 ## 合成方法
 
-在[[工作台]]的第一行横放 3 块圆石，中列剩下的两格各放 1 根木棍。出门前多做一把备用，能减少中途折返的次数。
+在 :item[crafting-table]的第一行横放 3 块圆石，中列剩下的两格各放 1 根木棍。出门前多做一把备用，能减少中途折返的次数。
+
+```crafting
+grid:
+  - [cobblestone, cobblestone, cobblestone]
+  - [null, stick, null]
+  - [null, stick, null]
+```
 
 ## 开采铁矿
 

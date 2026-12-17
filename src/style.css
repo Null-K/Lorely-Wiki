@@ -1,4 +1,5 @@
 @import url('./content.css');
+@import url('./minecraft.css');
 
 :root {
   font-family: Inter, system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;

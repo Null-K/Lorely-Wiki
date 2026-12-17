@@ -9,13 +9,17 @@ stats:
   每件耗时: 10 秒
   回收工具: 镐
   堆叠上限: 64
-recipe:
-  - item: cobblestone
-    count: 8
 ---
 # 熔炉
 
-在[[工作台]]上沿外圈摆满 8 块[[圆石]]，中心留空即可合成。搬家前用镐回收，空手敲碎不会掉落熔炉。
+在 :item[crafting-table] 上沿外圈摆满 8 块 :item[cobblestone]，中心留空即可合成。搬家前用镐回收，空手敲碎不会掉落熔炉。
+
+```crafting
+grid:
+  - [cobblestone, cobblestone, cobblestone]
+  - [cobblestone, null, cobblestone]
+  - [cobblestone, cobblestone, cobblestone]
+```
 
 ## 放入原料和燃料
 

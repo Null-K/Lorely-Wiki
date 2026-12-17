@@ -1,6 +1,7 @@
 node_modules/
 dist/
-tests/
+tests/*
+!tests/minecraft.test.mjs
 .vite/
 .wrangler/
 .env

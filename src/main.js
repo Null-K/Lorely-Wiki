@@ -5,6 +5,7 @@ import { collectionContent, checklist, matchesEntry, entryIcon } from './pages.j
 import { categories, legacyKeys, site, storageKeys } from './config.js';
 import { resolveTheme, themeMode } from './appearance.js';
 import { brandMark, icon, escape as e } from './icons.js';
+import { installCodeCopy } from './copy-code.js';
 
 const base = import.meta.env.BASE_URL;
 const app = document.querySelector('#app');
@@ -31,6 +32,34 @@ let searchResults = [];
 let searchIndex = 0;
 let searchState = 'idle';
 let recipeAmount = 1;
+let tooltipModule;
+let closeItemPreview;
+let stopServers;
+
+if (site.minecraft !== false) installCodeCopy({ app, toast });
+
+function prepareArticle(prose) {
+  prepareItems();
+  if (!prose.querySelector('[data-server]')) return;
+  import('./server-status.js').then(({ watchServers }) => {
+    if (prose.isConnected) stopServers = watchServers(prose);
+  }).catch(error => {
+    for (const badge of prose.querySelectorAll('.mc-server-state')) badge.textContent = '查询失败';
+    console.warn('服务器状态组件加载失败', error);
+  });
+}
+
+// Load the preview UI only on pages with item links. Native links work independently.
+function prepareItems() {
+  if (tooltipModule || !app.querySelector('a[data-item]')) return;
+  tooltipModule = import('./item-tooltip.js').then(({ installItemTooltip }) => {
+    closeItemPreview = installItemTooltip({ app, entries, base });
+  }).catch(error => {
+    tooltipModule = undefined;
+    console.warn('物品预览加载失败', error);
+  });
+}
+
 function applyTheme(animate = false) {
   theme = resolveTheme(mode, preference, systemTheme.matches);
   document.documentElement.dataset.theme = theme;
@@ -90,6 +119,9 @@ function toast(text) {
   toastTimer = setTimeout(() => element.classList.remove('visible'), 2800);
 }
 function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
+  closeItemPreview?.();
+  stopServers?.();
+  stopServers = undefined;
   const y = window.scrollY;
   if (!keepScroll) recipeAmount = 1;
   const navScroll = document.querySelector('.sidebar nav')?.scrollTop || 0;
@@ -116,6 +148,7 @@ function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   if (prose) {
     const entry = entries.find((item) => item.slug === route.slice(5));
     if (entry && entry.html === undefined) showArticle(prose, entry);
+    prepareArticle(prose);
   }
   if (recipeAmount !== 1) setRecipeAmount(recipeAmount);
   if (keepScroll) window.scrollTo(0, y);
@@ -128,6 +161,7 @@ async function showArticle(prose, entry) {
     // A slow response must never replace the next article or move its scroll position.
     if (!prose.isConnected) return;
     prose.innerHTML = html;
+    prepareArticle(prose);
     scrollToHash();
   } catch {
     if (!prose.isConnected) return;
@@ -214,6 +248,7 @@ function navigate(url) {
 }
 
 function toggleMenu(open) {
+  closeItemPreview?.();
   document.body.classList.toggle('menu-open', open);
   const trigger = document.querySelector('.menu-button');
   trigger.setAttribute('aria-expanded', String(open));
@@ -231,6 +266,7 @@ function closeSearch() {
   searchFocus?.focus?.({ preventScroll: true });
 }
 function openSearch(query = '') {
+  closeItemPreview?.();
   if (document.body.classList.contains('menu-open')) toggleMenu(false);
   if (document.querySelector('#search-dialog')) { closeSearch(); return; }
   searchFocus = document.activeElement;

@@ -1,17 +1,12 @@
 import { site, categories, journeyTasks } from './config.js';
-import { icon, escape as e } from './icons.js';
+import { entryIcon, icon, escape as e } from './icons.js';
+export { entryIcon };
 
 const categoryFor = (id) => categories.find((category) => category.id === id);
 const has = (values, key) => values instanceof Set ? values.has(key) : Array.isArray(values) ? values.includes(key) : Boolean(values?.[key]);
 const pathFor = (base, slug) => `${base}wiki/${encodeURIComponent(slug)}/`;
 const dateLabel = (value) => value ? value.replaceAll('-', '.') : '—';
 const compareTitle = (a, b) => a.title.localeCompare(b.title, 'zh-CN');
-
-// Keep the 16×16 artwork on an integer grid, independently of the Lucide fallback.
-export function entryIcon(entry, base, { size = 32, fallback, fallbackSize = 22, className = '', lazy = false } = {}) {
-  if (!entry?.sprite) return fallback ? icon(fallback, className, fallbackSize) : '';
-  return `<img class="entry-sprite${className ? ' ' + e(className) : ''}" src="${e(base + entry.sprite)}" width="${size}" height="${size}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ''}>`;
-}
 
 export function saveButton(entry, saved) {
   const active = has(saved, entry.slug);
@@ -39,7 +34,7 @@ function collectionEntries(route, entries, saved) {
 export function matchesEntry(entry, keywords) {
   if (!keywords.length) return true;
   const fields = [entry.slug, entry.title, entry.summary, ...entry.tags, ...entry.aliases,
-    entry.rarity, ...Object.entries(entry.stats).flat(), entry.text];
+    entry.rarity, ...(entry.lore ?? []), ...(entry.enchantments ?? []), ...Object.entries(entry.stats).flat(), entry.text];
   const searchable = fields.join(' ').toLocaleLowerCase();
   return keywords.every((word) => searchable.includes(word));
 }
@@ -96,7 +91,8 @@ export function renderArticle({ slug, entries, base, saved }) {
   const stats = Object.entries(entry.stats);
   const recipe = entry.recipe.map((part) => {
     const ingredient = bySlug.get(part.item);
-    return `<li><a href="${e(pathFor(base, part.item))}">${entryIcon(ingredient, base, { fallback: 'package' })}${e(ingredient?.title || part.item)}</a><span data-count="${part.count}">× ${part.count}</span></li>`;
+    const preview = site.minecraft !== false ? ` data-item="${e(part.item)}"` : '';
+    return `<li><a href="${e(pathFor(base, part.item))}"${preview}>${entryIcon(ingredient, base, { fallback: 'package' })}${e(ingredient?.title || part.item)}</a><span data-count="${part.count}">× ${part.count}</span></li>`;
   }).join('');
   const toc = entry.toc.map((heading) => `<li data-level="${heading.level}"><a href="#${e(heading.id)}">${e(heading.text)}</a></li>`).join('');
   return `<div class="article-layout">
@@ -143,8 +139,16 @@ export function renderJourney({ entries, base, progress }) {
 export function renderAbout({ base }) {
   const sample = [
     '---', 'title: 钻石镐', 'tags: [工具, 采矿]', 'sprite: sprites/diamond-pickaxe.png',
-    'stats:', '  耐久度: 1561', 'recipe:', '  - item: diamond', '    count: 3', '  - item: stick', '    count: 2',
-    '---', '# 钻石镐', '', '在[[工作台]]上用 3 颗[[钻石]]和 2 根[[木棍]]合成。'
+    'stats:', '  耐久度: 1561',
+    ...(site.minecraft === false ? [
+      'recipe:', '  - item: diamond', '    count: 3', '  - item: stick', '    count: 2',
+      '---', '# 钻石镐', '', '在[[工作台]]上用 3 颗[[钻石]]和 2 根[[木棍]]合成。'
+    ] : [
+      '---', '# 钻石镐', '', '在[[工作台]]合成，需要 3 颗 :item[diamond] 和 2 根 :item[stick]。',
+      '', '```crafting', 'grid:', '  - [diamond, diamond, diamond]', '  - [null, stick, null]', '  - [null, stick, null]', '```',
+      '', '## 查看帮助', '', '```command', '/help', '```',
+      '', '## 服务器信息', '', '```server', 'name: 生存服', 'address: play.example.com', 'status: false', '```'
+    ])
   ].join('\n');
   return `<section class="about-page">
     <header class="page-heading"><div><h1>使用说明</h1><p>用 Markdown 编写词条，构建后生成静态 Wiki 站点。</p></div></header>

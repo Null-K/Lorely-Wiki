@@ -9,13 +9,17 @@ stats:
   合成区域: 个人物品栏
   每份产量: 4 根
   堆叠上限: 64
-recipe:
-  - item: oak-planks
-    count: 2
 ---
 # 木棍
 
-在个人物品栏里，把 2 块[[橡木木板]]放在上下相邻的两格，一次得到 4 根木棍。不同树种的木板也能混用。
+在个人物品栏里，把 2 块 :item[oak-planks] 放在上下相邻的两格，一次得到 4 根木棍。不同树种的木板也能混用。
+
+```crafting
+grid:
+  - [oak-planks, null]
+  - [oak-planks, null]
+count: 4
+```
 
 ## 工具用量
 

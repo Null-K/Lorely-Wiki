@@ -3,6 +3,7 @@ import {
   BookOpen, Map, PawPrint, Package, Swords, UsersRound, ScrollText, Bookmark,
   Clock3, Sun, Moon, Check, X, Menu, Leaf, SlidersHorizontal, House,
   CircleHelp, Wind, FileText, Plus, Minus, Hammer, ListChecks, Box, Pickaxe, Trees, Gem,
+  Terminal, Copy, KeyRound, Server, RefreshCw,
 } from 'lucide';
 
 // Lucide 0.468.0 github.svg, before brand icons were removed. See public/lucide-license.txt.
@@ -20,10 +21,17 @@ const nodes = {
   sun: Sun, moon: Moon, check: Check, x: X, menu: Menu, leaf: Leaf, house: House,
   sliders: SlidersHorizontal, help: CircleHelp, wind: Wind,
   file: FileText, plus: Plus, minus: Minus, hammer: Hammer, 'check-check': ListChecks,
+  terminal: Terminal, copy: Copy, key: KeyRound, server: Server, refresh: RefreshCw,
 };
 export const escape = (value = '') => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 export function brandMark(base, size = 36) {
   return `<img class="brand-mark" src="${escape(base)}favicon.svg" width="${size}" height="${size}" alt="">`;
+}
+
+// Keep the 16×16 artwork on an integer grid, independently of the Lucide fallback.
+export function entryIcon(entry, base, { size = 32, fallback, fallbackSize = 22, className = '', lazy = false } = {}) {
+  if (!entry?.sprite) return fallback ? icon(fallback, className, fallbackSize) : '';
+  return `<img class="entry-sprite${className ? ' ' + escape(className) : ''}" src="${escape(base + entry.sprite)}" width="${size}" height="${size}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ''}>`;
 }
 
 export function icon(name, className = '', size = 20) {

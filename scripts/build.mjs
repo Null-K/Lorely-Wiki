@@ -13,7 +13,7 @@ const base = process.env.WIKI_BASE_PATH || '/';
 if (!base.startsWith('/') || !base.endsWith('/') || /[?#\\\s]/.test(base) || base.includes('//') || base.split('/').includes('..')) {
   throw new Error('WIKI_BASE_PATH must be an absolute directory path such as / or /my-wiki/.');
 }
-const entries = loadContent({ dir: path.join(root, 'content'), categories, base });
+const entries = loadContent({ dir: path.join(root, 'content'), categories, base, minecraft: site.minecraft });
 
 await build({ configFile: path.join(root, 'vite.config.js'), root });
 

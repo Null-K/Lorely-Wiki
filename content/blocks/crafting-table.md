@@ -10,13 +10,16 @@ stats:
   合成区域: 3 × 3
   合适工具: 斧
   堆叠上限: 64
-recipe:
-  - item: oak-planks
-    count: 4
 ---
 # 工作台
 
-打开物品栏，将 4 块[[橡木木板]]填满右上方的 **2 × 2** 合成区域。其他种类的木板也能用，可以混搭。
+打开物品栏，将 4 块 :item[oak-planks] 填满右上方的 **2 × 2** 合成区域。其他种类的木板也能用，可以混搭。
+
+```crafting
+grid:
+  - [oak-planks, oak-planks]
+  - [oak-planks, oak-planks]
+```
 
 ## 开始合成
 

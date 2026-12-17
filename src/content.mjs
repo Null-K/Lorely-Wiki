@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { parse as parseYaml } from 'yaml';
+import { entryIcon } from './icons.js';
+import { renderCommand } from './command.mjs';
+import { renderCrafting } from './crafting.mjs';
+import { servers as configuredServers } from './config.js';
+import { parseServer, renderServer } from './server.mjs';
 
 const CALLOUTS = new Map([
   ['NOTE', ['note', '备注']], ['TIP', ['tip', '技巧']],
@@ -87,25 +92,38 @@ function inlineText(token) {
   }).join('').trim();
 }
 
-function installWikiLinkRule(md, lookup, base) {
+function installWikiLinkRule(md, lookup, base, minecraft) {
+  md.renderer.rules.item_icon = (tokens, index) =>
+    entryIcon(tokens[index].meta, base, { size: 16, fallback: 'package', fallbackSize: 16, lazy: true });
   md.inline.ruler.before('link', 'wiki_link', (state, silent) => {
     const start = state.pos;
-    if (state.src.charCodeAt(start) !== 0x5b || state.src.charCodeAt(start + 1) !== 0x5b) return false;
-    const end = state.src.indexOf(']]', start + 2);
-    if (end < 0 || end + 2 > state.posMax) return false;
-    const raw = state.src.slice(start + 2, end).trim();
+    const item = minecraft && state.src.startsWith(':item[', start);
+    if (!item && !state.src.startsWith('[[', start)) return false;
+    const from = start + (item ? 6 : 2);
+    const close = item ? ']' : ']]';
+    const end = state.src.indexOf(close, from);
+    if (end < 0 || end + close.length > state.posMax) return false;
+    const raw = state.src.slice(from, end).trim();
     const separator = raw.indexOf('|');
     const target = (separator < 0 ? raw : raw.slice(0, separator)).trim();
-    const label = (separator < 0 ? target : raw.slice(separator + 1).trim()) || target;
     if (!target) return false;
-    state.pos = end + 2;
+    state.pos = end + close.length;
     if (silent) return true;
     const entry = lookup.get(target.toLocaleLowerCase());
+    const label = (separator >= 0 && raw.slice(separator + 1).trim()) || (item && entry?.title) || target;
+    if (state.linkLevel) {
+      state.pending += label;
+      return true;
+    }
     if (entry) {
       const open = state.push('link_open', 'a', 1);
-      open.attrSet('href', `${base}wiki/${encodeURIComponent(entry.slug)}/`);
-      open.attrSet('class', 'wiki-link');
+      open.attrSet('href', entry.url);
+      open.attrSet('class', item ? 'wiki-link mc-item' : 'wiki-link');
       open.attrSet('data-slug', entry.slug);
+      if (item) {
+        open.attrSet('data-item', entry.slug);
+        state.push('item_icon', '', 0).meta = entry;
+      }
       const text = state.push('text', '', 0);
       text.content = label;
       state.push('link_close', 'a', -1);
@@ -122,12 +140,36 @@ function installWikiLinkRule(md, lookup, base) {
   });
 }
 
-function createMarkdown(entry, lookup, base) {
+function createMarkdown(entry, lookup, base, minecraft, servers) {
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
-  installWikiLinkRule(md, lookup, base);
+  installWikiLinkRule(md, lookup, base, minecraft);
+  if (minecraft) {
+    const fence = md.renderer.rules.fence;
+    md.renderer.rules.fence = (tokens, index, ...args) => {
+      const token = tokens[index];
+      const kind = token.info.trim();
+      try {
+        if (kind === 'command') return renderCommand(token.content);
+        if (kind === 'crafting') return renderCrafting(token.content, entry, lookup, base);
+        if (kind === 'server') {
+          const server = parseServer(token.content, servers);
+          server.icon = normalizeImage(server.icon, entry.file, 'icon');
+          entry._searchTerms.add(server.name);
+          entry._searchTerms.add(server.address);
+          return renderServer(server, base);
+        }
+      } catch (error) {
+        // The renderer receives only the body, without frontmatter and the leading H1.
+        const source = fs.readFileSync(entry.file, 'utf8').trimEnd();
+        const offset = source.split('\n').length - entry.text.split('\n').length;
+        fail(entry.file, `第 ${offset + token.map[0] + 1} 行 ${kind} 组件格式错误：${error.message}`);
+      }
+      return fence(tokens, index, ...args);
+    };
+  }
 
   md.core.ruler.push('wiki_heading_ids', (state) => {
-    const used = new Set(['app', 'main-content', 'sidebar', 'recipe', 'overlay-root', 'toast', 'search-dialog', 'global-search', 'search-caption', 'search-results']);
+    const used = new Set(['app', 'main-content', 'sidebar', 'recipe', 'overlay-root', 'toast', 'search-dialog', 'global-search', 'search-caption', 'search-results', 'lorely-item-tooltip']);
     for (let index = 0; index < state.tokens.length; index += 1) {
       const token = state.tokens[index];
       if (token.type !== 'heading_open') continue;
@@ -172,14 +214,18 @@ function createMarkdown(entry, lookup, base) {
   });
 
   md.core.ruler.push('wiki_links_and_images', (state) => {
-    for (const block of state.tokens) {
+    for (const [index, block] of state.tokens.entries()) {
       if (block.type !== 'inline' || !block.children) continue;
+      if (!entry.summary && state.tokens[index - 1]?.type === 'paragraph_open') {
+        entry.summary = inlineText(block).replace(/\s+/g, ' ').trim();
+      }
       for (const token of block.children) {
         if (token.type === 'link_open') {
           // Only rendered links contribute backlinks, never markup in image alt text.
           const wikiSlug = token.attrGet('data-slug');
           if (wikiSlug) {
-            entry._wikiLinks.add(wikiSlug);
+            if (wikiSlug !== entry.slug) entry._wikiLinks.add(wikiSlug);
+            if (token.attrGet('data-item')) entry._searchTerms.add(lookup.get(wikiSlug.toLocaleLowerCase()).title);
             continue;
           }
           const href = token.attrGet('href') ?? '';
@@ -238,19 +284,6 @@ function inferTitle(body) {
   return index >= 0 ? inlineText(tokens[index + 1]) : '';
 }
 
-function inferSummary(body) {
-  const text = body.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => label || target);
-  const tokens = new MarkdownIt({ html: false }).parse(text, {});
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (tokens[index].type !== 'paragraph_open') continue;
-    const inline = tokens[index + 1];
-    if (inline?.type !== 'inline') continue;
-    const summary = inlineText(inline).replace(/\s+/g, ' ').trim();
-    if (summary) return summary;
-  }
-  return '';
-}
-
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
@@ -280,7 +313,7 @@ function normalizeRecipe(value, file) {
 }
 
 /** Read Markdown entries and build a linkable static-wiki content index. */
-export function loadContent({ dir, categories, base = '/' }) {
+export function loadContent({ dir, categories, base = '/', minecraft = true, servers = configuredServers }) {
   if (!path.isAbsolute(dir)) throw new Error('loadContent: "dir" must be an absolute path');
   if (!Array.isArray(categories)) throw new Error('loadContent: "categories" must be a list');
   if (typeof base !== 'string' || !base.startsWith('/') || !base.endsWith('/')) {
@@ -309,7 +342,7 @@ export function loadContent({ dir, categories, base = '/' }) {
     const rawTitle = stringField(data, 'title', file);
     const firstH1 = inferTitle(body);
     const title = rawTitle || firstH1 || slug;
-    const summary = stringField(data, 'summary', file) || inferSummary(body);
+    const summary = stringField(data, 'summary', file);
     const tags = stringList(data, 'tags', file);
     const aliases = stringList(data, 'aliases', file);
     const sprite = normalizeImage(data.sprite ?? '', file, 'sprite');
@@ -326,6 +359,11 @@ export function loadContent({ dir, categories, base = '/' }) {
       html: '', toc: [], text: stripLeadingH1(body), links: [], backlinks: [],
       url: `${base}wiki/${encodeURIComponent(slug)}/`, file, _wikiLinks: new Set(), _byFile: byFile,
     };
+    if (minecraft) {
+      for (const field of ['lore', 'enchantments']) {
+        if (data[field] != null) entry[field] = stringList(data, field, file);
+      }
+    }
     entries.push(entry);
     bySlug.set(key, entry);
     byFile.set(path.resolve(file).toLocaleLowerCase(), entry);
@@ -342,8 +380,14 @@ export function loadContent({ dir, categories, base = '/' }) {
   }
 
   for (const entry of entries) {
-    const md = createMarkdown(entry, lookup, base);
+    entry._searchTerms = new Set();
+    const md = createMarkdown(entry, lookup, base, minecraft, servers);
     entry.html = md.render(entry.text);
+    // Include names and addresses even when Markdown contains only an ID.
+    for (const term of entry._searchTerms) {
+      if (!entry.text.includes(term)) entry.text += '\n' + term;
+    }
+    delete entry._searchTerms;
     for (const part of entry.recipe) {
       const ingredient = bySlug.get(part.item.toLocaleLowerCase());
       if (!ingredient) fail(entry.file, `recipe item "${part.item}" does not match a published slug`);

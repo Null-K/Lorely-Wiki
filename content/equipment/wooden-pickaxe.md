@@ -10,11 +10,6 @@ stats:
   耐久度: 59
   采掘等级: 木
   堆叠上限: 1
-recipe:
-  - item: oak-planks
-    count: 3
-  - item: stick
-    count: 2
 ---
 # 木镐
 
@@ -22,7 +17,14 @@ recipe:
 
 ## 合成方法
 
-打开[[工作台]]，在第一行摆 3 块[[橡木木板]]，中列剩下两格各放 1 根[[木棍]]。不同种类的木板可以混用。
+打开 :item[crafting-table]，在第一行摆 3 块 :item[oak-planks]，中列剩下两格各放 1 根 :item[stick]。不同种类的木板可以混用。
+
+```crafting
+grid:
+  - [oak-planks, oak-planks, oak-planks]
+  - [null, stick, null]
+  - [null, stick, null]
+```
 
 ## 何时换镐
 

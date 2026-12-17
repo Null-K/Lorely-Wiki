@@ -41,7 +41,7 @@ export default defineConfig({
         const file = pathname.slice(base.length);
         if (!/^(?:wiki-data|wiki-search|wiki\/[^/]+\/body)\.json$/.test(file)) return next();
         try {
-          files ??= wikiAssets(loadContent({ dir: path.resolve('content'), categories, base }));
+          files ??= wikiAssets(loadContent({ dir: path.resolve('content'), categories, base, minecraft: site.minecraft }));
           const data = files.get(decodeURIComponent(file));
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           if (!data) res.statusCode = 404;

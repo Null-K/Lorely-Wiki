@@ -11,11 +11,6 @@ stats:
   耐久度: 1561
   采掘等级: 钻石
   堆叠上限: 1
-recipe:
-  - item: diamond
-    count: 3
-  - item: stick
-    count: 2
 ---
 # 钻石镐
 
@@ -23,7 +18,14 @@ recipe:
 
 ## 合成方法
 
-打开[[工作台]]，将 3 颗钻石横排在第一行。第二行和第三行的中间格各放 1 根[[木棍]]，其余格子留空。
+打开 :item[crafting-table]，将 3 颗钻石横排在第一行。第二行和第三行的中间格各放 1 根 :item[stick]，其余格子留空。
+
+```crafting
+grid:
+  - [diamond, diamond, diamond]
+  - [null, stick, null]
+  - [null, stick, null]
+```
 
 ## 附魔选择
 

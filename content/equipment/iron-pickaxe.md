@@ -10,11 +10,6 @@ stats:
   耐久度: 250
   采掘等级: 铁
   堆叠上限: 1
-recipe:
-  - item: iron-ingot
-    count: 3
-  - item: stick
-    count: 2
 ---
 # 铁镐
 
@@ -22,7 +17,14 @@ recipe:
 
 ## 合成方法
 
-在[[工作台]]第一行横放 3 个铁锭。第二行和第三行的中间格各放 1 根[[木棍]]，合成 1 把铁镐。
+在 :item[crafting-table] 第一行横放 3 个铁锭。第二行和第三行的中间格各放 1 根 :item[stick]，合成 1 把铁镐。
+
+```crafting
+grid:
+  - [iron-ingot, iron-ingot, iron-ingot]
+  - [null, stick, null]
+  - [null, stick, null]
+```
 
 ## 能挖哪些矿石
 

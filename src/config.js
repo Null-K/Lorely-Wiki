@@ -7,6 +7,7 @@ export const site = {
   theme: 'auto',    // 'auto' 跟随系统，允许手动切换 | 'light' 强制亮色 | 'dark' 强制暗色
   animations: 'on', // 'on' 强制启用 | 'off' 强制禁用 | 'system' 跟随系统
   backToTop: true,  // 向下滚动 300px 后显示返回顶部按钮，设为 false 可关闭
+  minecraft: true,  // 启用 :item[]、物品提示框和 command / crafting / server 代码块
   githubUrl: 'https://github.com/Null-K/Lorely-Wiki',
   journeyLabel: '第一天生存指南',
   journeyDescription: '从采集第一块原木起步，备齐物资撑过第一个夜晚。',
@@ -19,6 +20,17 @@ export const site = {
     heroAlt: '睡在泥土小屋中的狐狸',
     startSlug: 'first-night',
     startLabel: '度过第一晚',
+  },
+};
+
+// 用 server 代码块的 id 引用。仅 status: true 时，访客浏览器会向 MCStatus.io 查询该地址。
+export const servers = {
+  demo: {
+    name: 'MCStatus 演示服',
+    address: 'demo.mcstatus.io', // 可带端口，如 play.example.com:25566
+    edition: 'java',             // 'java' 或 'bedrock'
+    icon: 'sprites/grass-block.png',
+    status: true,
   },
 };
 

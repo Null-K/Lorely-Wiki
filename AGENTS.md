@@ -61,7 +61,7 @@ recipe:
 | `aliases`、`tags` | 字符串数组。别名可用于双链和搜索，标签可用于分类页筛选和搜索 |
 | `sprite`、`image` | 分别为像素图标和封面。填相对 `public/` 的路径，如 `sprites/diamond.png`、`scenes/forest.webp`。没有对应文件时省略 |
 | `rarity`、`stats` | 稀有度为字符串。速览属性为键值表，值只接受字符串、有限数字或布尔值，带单位的数值写成字符串 |
-| `recipe` | 每份配方的材料列表。`item` 必须是已发布词条的 **slug**，标题和别名不能代替它。`count` 为正整数，默认 `1`。材料用量随份数缩放，产量、摆放方式及替代材料写在正文或速览中 |
+| `recipe` | 每份配方的材料列表。`item` 必须是已发布词条的 **slug**，标题和别名不能代替它。`count` 为正整数，默认 `1`。有可视化合成表时通常可省略本字段 |
 | `updated` | 真实更新日期，如 `"2026-12-18"`。首页最近更新按此字段降序展示前四篇 |
 | `featured` | 非负数。打开搜索框且未输入关键词时，正数越小越靠前。省略或填 `0` 表示不置顶 |
 | `draft` | 布尔值。设为 `true` 会从页面、搜索和可引用的配方材料中排除该词条 |
@@ -72,6 +72,55 @@ recipe:
 - 双链支持 `[[钻石]]`、`[[diamond|钻石]]` 和 `[[钻镐]]`。省略显示文字时直接显示输入的目标。也可写相对文件链接，如从 `items/` 链接到 `[工作台](../blocks/crafting-table.md)`。成功解析的词条链接和配方材料都会产生反向链接。
 - 正文插图写成 `![森林](/scenes/forest.webp)`，保留开头的 `/`。提示块沿用示例中的引用格式，支持 `NOTE`、`TIP`、`IMPORTANT`、`WARNING` 和 `CAUTION`。
 - 只改显示名称时，保留原文件名，并考虑把旧标题加入 `aliases`。重命名文件会改变网址和收藏标识。移动、改名、删除或转为草稿前，查找双链、相对路径、配方、首页入口和清单中的引用。别名不能恢复旧网址。
+
+### Minecraft 组件
+
+先检查 `site.minecraft`，设为 `false` 时扩展语法按普通 Markdown 处理。示例见[远行者之镐](./content/equipment/traveler-pickaxe.md)和[服务器状态](./content/guides/server-status.md)。
+
+- 用 `:item[diamond]` 插入图标和词条标题，用 `:item[diamond|钻石材料]` 自定义文字。支持 slug、标题和别名。在 Markdown 表格中把分隔符写成 `\|`。未发布的目标会标为 `wiki-missing`。
+- 物品提示框复用 `sprite`、`rarity`、`stats`。在被引用词条的 YAML 中可加 `lore: [矿道尽头，仍有星光。]` 和 `enchantments: [效率 IV, 耐久 III]`，两者均为字符串数组。没有 Lore 时使用简介。
+- 修改提示框配色时，编辑 [src/item-tooltip.css](./src/item-tooltip.css) 顶部的 `.item-tooltip` 变量。`--tooltip-bg` 和 `--tooltip-border` 控制背景、边框，`--tooltip-rarity`、`--tooltip-enchantments`、`--tooltip-lore` 控制稀有度、附魔和物品描述的文字颜色。
+- 在 `command` 代码块内写单行指令，如 `/help`，或写 YAML。必填 `command`，以 `/` 开头。可选 `description`、`permission`、`cooldown` 为字符串，`args` 为参数名到说明的字符串映射。可用 `<必填>`、`[可选]` 标记参数。按实际插件配置写权限和冷却时间。
+- 在 `crafting` 代码块中用 `grid` 指定 2×2 或 3×3 方阵，空格填 `null`。无序配方改用 `ingredients` 列出 1 至 9 个材料，重复材料逐格填写。两种写法互斥。
+
+````markdown
+```crafting
+grid:
+  - [diamond, diamond, diamond]
+  - [null, stick, null]
+  - [null, stick, null]
+result: diamond-pickaxe
+count: 1
+```
+````
+
+`result` 默认是当前词条，`count` 是每次合成的产量，默认 1。材料和结果须引用已发布词条，建议使用 slug。侧栏优先使用非空的 `recipe`，否则从第一张产出当前词条的合成表汇总用量。修改或删除物品时同时检查 `:item[]`、`grid`、`ingredients` 和 `result`。改动组件后运行 `node --test tests/minecraft.test.mjs`。
+
+#### 服务器信息与状态
+
+在 `server` 代码块中用 YAML 选择一种写法。
+
+- **复用配置**时只写 `id: demo`，对应 [src/config.js](./src/config.js) 独立导出的 `servers.demo`。该示例使用 MCStatus.io 的演示地址 `demo.mcstatus.io`，已设 `status: true`。修改 ID 时同步检查引用它的代码块。
+- **直接填写**时省略 `id`，必填 `address`（域名或 IP）。可以带 `:端口`，或单独填整数 `port`，两者互斥。可选 `name`、`description`、`icon`（相对 `public/` 的路径）、`edition`（默认 `java`，基岩版用 `bedrock`）、`version`（优先显示此值，未填时取接口返回值）和布尔值 `status`。
+
+`status` 默认关闭。开启后，卡片接近可视区域时，访客浏览器会将服务器地址发送给 MCStatus.io，查询状态、人数、版本和公告（MOTD）。构建时不发请求。结果会短暂缓存，支持手动刷新。验证时分别检查在线、离线和查询失败三种情况。
+
+**彩色公告（MOTD）**
+
+在游戏服务器上配置公告，Wiki 会自动读取颜色。词条只需引用已开启查询的服务器，例如下方的演示服。`description` 是独立的静态简介，按纯文本显示。
+
+````markdown
+```server
+id: demo
+```
+````
+
+例如 `§a§l欢迎加入 §bLorely §r· §e生存服` 会依次显示绿色粗体、青色、默认色和黄色。Java 版换色会清除已有文字样式，基岩版保留样式，跨版本需要清除样式时使用 `§r`。
+
+- 支持 `§0` 至 `§9`、`§a` 至 `§f`、RGB 写法 `§#55FF77` 和 `§x§5§5§F§F§7§7`。兼容常见插件的 `&a`、`&#55FF77` 等写法。优先使用 `§`，避免与普通文本中的 `&` 混淆。
+- `§l` 加粗，`§o` 斜体，`§r` 重置。Java 版 `§m` 为删除线、`§n` 为下划线，基岩版这两个代码表示材质颜色。`§k` 保留原文，不做随机闪烁。
+- [状态查询](./src/server-status.js) 优先读取 `motd.raw`，缺失或为空时回退到 `motd.clean`。修改[颜色解析](./src/motd.js)时只允许预定义样式和合法的六位十六进制颜色。使用 `textContent` 写入文字，忽略 `motd.html`，保留换行。
+- [服务器卡片样式](./src/server.css) 为彩色公告使用深色底板，并适当提亮过暗的文字。验证两种主题下的多行公告、颜色重置、基岩版扩展色，以及刷新后切回纯文本或离线时是否清除了旧样式。
 
 ## 定制站点
 

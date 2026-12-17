@@ -3,7 +3,7 @@ title: 钻石
 summary: 用铁镐开采钻石矿石获得，可制作高级工具和附魔台。
 aliases: [Diamond]
 tags: [矿物, 合成材料]
-updated: 2026-12-15
+updated: 2026-12-18
 sprite: sprites/diamond.png
 featured: 5
 stats:
@@ -19,8 +19,8 @@ stats:
 
 | 目标 | 钻石用量 | 其他材料 |
 | --- | ---: | --- |
-| [[钻石镐]] | 3 | 2 根[[木棍]] |
-| [[钻石剑]] | 2 | 1 根木棍 |
+| :item[diamond-pickaxe] | 3 | 2 根 :item[stick] |
+| :item[diamond-sword] | 2 | 1 根 :item[stick] |
 | 附魔台 | 2 | 4 块黑曜石、1 本书 |
 
 ## 准备附魔

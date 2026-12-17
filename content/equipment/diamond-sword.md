@@ -10,11 +10,6 @@ stats:
   耐久度: 1561
   攻击伤害: 7 点
   堆叠上限: 1
-recipe:
-  - item: diamond
-    count: 2
-  - item: stick
-    count: 1
 ---
 # 钻石剑
 
@@ -22,7 +17,14 @@ recipe:
 
 ## 合成方法
 
-在[[工作台]]的同一列，从上到下依次放入 1 颗[[钻石]]、1 颗钻石和 1 根[[木棍]]。如果还想制作[[钻石镐]]，两件装备合计需要 5 颗钻石。
+在 :item[crafting-table]的同一列，从上到下依次放入 1 颗 :item[diamond]、1 颗钻石和 1 根 :item[stick]。如果还想制作[[钻石镐]]，两件装备合计需要 5 颗钻石。
+
+```crafting
+grid:
+  - [null, diamond, null]
+  - [null, diamond, null]
+  - [null, stick, null]
+```
 
 ## 横扫攻击
 

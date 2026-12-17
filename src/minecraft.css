@@ -1,0 +1,88 @@
+@import url('./command.css');
+@import url('./server.css');
+
+.prose .mc-item {
+  padding: 2px 4px;
+  margin-inline: 1px;
+  background: var(--hover);
+  color: var(--green);
+  border-radius: 5px;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.prose .mc-item:hover { background: var(--active); }
+.prose .mc-item :is(.entry-sprite, .icon) {
+  display: inline-block;
+  margin: 0 4px 0 0;
+  vertical-align: -0.14em;
+  border-radius: 0;
+}
+
+.mc-crafting {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(10px, 2.5vw, 32px);
+  margin: 16px 0;
+  padding: 20px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  font-size: 14px;
+  line-height: 1.4;
+  container-type: inline-size;
+}
+.mc-grid { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
+.mc-grid-2 { grid-template-columns: repeat(2, 48px); }
+.mc-crafting .mc-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+}
+.mc-grid > span.mc-slot { background: color-mix(in srgb, var(--border) 36%, var(--canvas)); border-color: transparent; }
+.mc-grid .mc-slot > span { font-size: 11px; overflow: hidden; max-height: 2.8em; text-align: center; }
+.mc-crafting .entry-sprite { margin: 0; border-radius: 0; }
+.mc-arrow { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.mc-crafting .mc-result {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 88px;
+  text-align: center;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.mc-result .mc-slot { width: 68px; border-radius: 10px; border-color: var(--control-hover); background: var(--hover); }
+.mc-crafting a.mc-slot:is(:hover, :focus-visible), .mc-result:is(:hover, :focus-visible) .mc-slot {
+  background: var(--active);
+  border-color: var(--focus-border);
+}
+.mc-quantity {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+}
+@container (max-width: 350px) {
+  .mc-grid { grid-template-columns: repeat(3, 40px); gap: 3px; }
+  .mc-grid-2 { grid-template-columns: repeat(2, 40px); }
+  .mc-crafting .mc-result { width: 76px; font-size: 13px; }
+  .mc-result .mc-slot { width: 56px; }
+}
+@container (max-width: 280px) {
+  .mc-crafting .mc-result { width: 64px; font-size: 12px; }
+  .mc-arrow span { width: 2em; text-align: center; }
+}
