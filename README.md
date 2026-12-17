@@ -9,7 +9,8 @@
 
 ---
 
-一个轻量、可定制的游戏 Wiki 起步框架。只需用 Markdown 编写词条，即可构建为静态网站，轻松部署到 GitHub Pages 或 Cloudflare Pages。
+一个轻量、可定制的游戏 Wiki 起步框架。只需用 Markdown 编写词条，即可构建为静态网站，轻松部署到 GitHub Pages 或 Cloudflare Pages。  
+支持双链与反向链接、配方用量缩放、冒险清单以及客户端搜索等功能。
 
 > 在线演示：https://null-k.github.io/Lorely-Wiki/
 
