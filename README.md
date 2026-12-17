@@ -1,8 +1,21 @@
-# Lorely
+<h1 align="center">Lorely</h1>
+
+<p align="center">
+  <a href="https://github.com/Null-K/Lorely-Wiki/stargazers">
+    <img src="https://img.shields.io/github/stars/Null-K/Lorely-Wiki?style=flat-square&logo=github&color=f59e0b" alt="GitHub Stars">
+  </a>
+  <a href="https://github.com/Null-K/Lorely-Wiki/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/Null-K/Lorely-Wiki?style=flat-square&color=10b981" alt="License">
+  </a>
+  <img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Built%20with-Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
+</p>
+
+---
 
 一个轻量、可定制的游戏 Wiki 起步框架。只需用 Markdown 编写词条，即可构建为静态网站，轻松部署到 GitHub Pages 或 Cloudflare Pages。
 
-Demo：https://null-k.github.io/Lorely-Wiki/
+> 在线演示：https://null-k.github.io/Lorely-Wiki/
 
 ![界面展示](./screenshots/Lorely-all.png)
 
@@ -17,7 +30,7 @@ npm run dev
 
 运行 `npm run build` 构建静态站点至 `dist/` 目录，运行 `npm run preview` 可本地预览构建结果。
 
-## 编辑词条
+<!-- ## 编辑词条
 
 将 Markdown 文件放入 `content/<分类 id>/<slug>.md`（分类 id 对应 `src/config.js`）。支持在分类下继续建子目录，保存后重新构建即可更新。
 
@@ -77,4 +90,4 @@ recipe:
 ## 合成方法
 
 在 [[crafting-table|工作台]] 的第一行放三颗 [[diamond|钻石]]，下方两行的中间各放一根 [[stick|木棍]]。
-```
+``` -->
