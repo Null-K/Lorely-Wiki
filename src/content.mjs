@@ -7,6 +7,8 @@ import { renderCommand } from './command.mjs';
 import { renderCrafting } from './crafting.mjs';
 import { servers as configuredServers } from './config.js';
 import { parseServer, renderServer } from './server.mjs';
+import { renderSkin } from './skin.mjs';
+import { renderTeam } from './team.mjs';
 
 const CALLOUTS = new Map([
   ['NOTE', ['note', '备注']], ['TIP', ['tip', '技巧']],
@@ -150,6 +152,8 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
       const kind = token.info.trim();
       try {
         if (kind === 'command') return renderCommand(token.content);
+        if (kind === 'skin') return renderSkin(token.content, base);
+        if (kind === 'team') return renderTeam(token.content, base);
         if (kind === 'crafting') return renderCrafting(token.content, entry, lookup, base);
         if (kind === 'server') {
           const server = parseServer(token.content, servers);

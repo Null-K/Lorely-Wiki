@@ -123,6 +123,32 @@ id: demo
 - [状态查询](./src/server-status.js) 优先读取 `motd.raw`，缺失或为空时回退到 `motd.clean`。修改[颜色解析](./src/motd.js)时只允许预定义样式和合法的六位十六进制颜色。使用 `textContent` 写入文字，忽略 `motd.html`，保留换行。
 - [服务器卡片样式](./src/server.css) 为彩色公告使用深色底板，并适当提亮过暗的文字。验证两种主题下的多行公告、颜色重置、基岩版扩展色，以及刷新后切回纯文本或离线时是否清除了旧样式。
 
+#### 玩家皮肤与团队
+
+`skin` 和 `team` 都由 `site.minecraft` 控制。完整示例见[玩家皮肤与开发团队](./content/guides/player-skins.md)。
+
+````markdown
+```skin
+name: 林间旅人
+src: skins/fern.png
+model: auto
+```
+
+```team
+members:
+  - name: Fern
+    role: 玩法设计
+    skin: skins/fern.png
+  - name: Iris
+    role: 视觉设计
+    skin: skins/iris.png
+```
+````
+
+- **皮肤预览**　在 `skin` 中用 `src` 指定皮肤，`name` 和 `model` 可省略。也可只写一行 `skins/fern.png`。拖动模型或聚焦后按方向键旋转，按 `Home` 重置视角，点击图层按钮切换外层。
+- **团队成员**　在 `team` 中用 `members` 列出至少一名成员，也可直接写 YAML 列表。每人必填 `name`，可选 `role`、`description` 和 `link`（HTTPS 链接）。填 `skin` 可点击头像查看 3D 皮肤，也可改用 `avatar` 指定普通本地头像。两者互斥，都省略时显示姓名首字。只有填写 `skin` 的成员可设置 `model`。
+- **文件与模型**　`src`、`skin` 和 `avatar` 均填相对 `public/` 的路径，省略 `public/` 前缀。皮肤使用本地 PNG，支持 64×64、旧版 64×32（仅宽臂）及其等比例整数倍尺寸。`model` 默认用 `auto` 根据手臂贴图的透明留白判断，也可指定 `classic`（宽臂）或 `slim`（细臂）。浏览器按需加载皮肤，预览失败时按页面提示检查路径、格式和尺寸。
+
 ## 定制站点
 
 在 `src/config.js` 中优先使用现有配置项。

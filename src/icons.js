@@ -3,7 +3,7 @@ import {
   BookOpen, Map, PawPrint, Package, Swords, UsersRound, ScrollText, Bookmark,
   Clock3, Sun, Moon, Check, X, Menu, Leaf, SlidersHorizontal, House,
   CircleHelp, Wind, FileText, Plus, Minus, Hammer, ListChecks, Box, Pickaxe, Trees, Gem,
-  Terminal, Copy, KeyRound, Server, RefreshCw,
+  Terminal, Copy, KeyRound, Server, RefreshCw, RotateCcw, RotateCw, Focus, Layers, Move3d,
 } from 'lucide';
 
 // Lucide 0.468.0 github.svg, before brand icons were removed. See public/lucide-license.txt.
@@ -22,6 +22,7 @@ const nodes = {
   sliders: SlidersHorizontal, help: CircleHelp, wind: Wind,
   file: FileText, plus: Plus, minus: Minus, hammer: Hammer, 'check-check': ListChecks,
   terminal: Terminal, copy: Copy, key: KeyRound, server: Server, refresh: RefreshCw,
+  'rotate-ccw': RotateCcw, 'rotate-cw': RotateCw, focus: Focus, layers: Layers, 'move-3d': Move3d,
 };
 export const escape = (value = '') => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 export function brandMark(base, size = 36) {

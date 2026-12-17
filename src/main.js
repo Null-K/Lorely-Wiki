@@ -36,11 +36,19 @@ let recipeAmount = 1;
 let tooltipModule;
 let closeItemPreview;
 let stopServers;
+let stopSkins;
 
 if (site.minecraft !== false) installCodeCopy({ app, toast });
 
 function prepareArticle(prose) {
   prepareItems();
+  if (prose.querySelector('[data-skin]')) {
+    import('./skin-viewer.js').then(({ watchSkins }) => {
+      if (prose.isConnected) stopSkins = watchSkins(prose);
+    }).catch(() => {
+      for (const status of prose.querySelectorAll('.skin-status')) status.textContent = '皮肤预览加载失败';
+    });
+  }
   if (!prose.querySelector('[data-server]')) return;
   import('./server-status.js').then(({ watchServers }) => {
     if (prose.isConnected) stopServers = watchServers(prose);
@@ -125,6 +133,8 @@ function currentArticle() {
 }
 function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   closeItemPreview?.();
+  stopSkins?.();
+  stopSkins = undefined;
   stopServers?.();
   stopServers = undefined;
   const y = window.scrollY;
@@ -348,6 +358,13 @@ document.addEventListener('click', (event) => {
     if (action?.dataset.action === 'search' && document.documentElement.classList.contains('loading')) openSearch();
     return;
   }
+  const member = event.target.closest('[data-preview-skin]');
+  if (member) {
+    closeItemPreview?.();
+    import('./skin-viewer.js').then(({ previewMember }) => previewMember(member))
+      .catch(() => toast('皮肤预览加载失败，请稍后重试。'));
+    return;
+  }
   if (action) {
     const name = action.dataset.action;
     if (name === 'search') openSearch();
@@ -410,6 +427,7 @@ document.addEventListener('change', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.isComposing || (!ready && !document.querySelector('.loading #overlay-root'))) return;
+  if (document.querySelector('.skin-dialog[open]')) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLocaleLowerCase() === 'k') { event.preventDefault(); openSearch(); return; }
   if (event.key === 'Escape' && document.body.classList.contains('menu-open')) toggleMenu(false);
   if (!document.querySelector('#search-dialog')) return;

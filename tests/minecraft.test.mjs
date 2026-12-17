@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { loadContent } from '../src/content.mjs';
 import { getServerStatus } from '../src/server-status.js';
 import { parseMotd } from '../src/motd.js';
+import { validSkinSize, skinLayout, skinRenderer } from '../src/skin-model.js';
 
 function wiki(page, minecraft = true, servers = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lorely-mc-'));
@@ -64,6 +65,104 @@ test('code and unrelated fences preserve literal component examples', () => {
   assert.match(page.html, /:item\[stick\]/);
   assert.doesNotMatch(page.html, /data-item=|mc-command/);
   assert.deepEqual(page.links, []);
+});
+
+test('skin previews resolve local textures and escape names in every model', () => {
+  const path = 'skins/fern.png';
+  for (const model of ['auto', 'classic', 'slim']) {
+    const source = model === 'auto' ? path : 'src: ' + path + '\nname: "<玩家>"\nmodel: ' + model;
+    const { html } = wiki(fence('skin', source)).page;
+    assert.match(html, /class="[^"]*\bmc-skin(?=[" ])/);
+    assert.match(html, /data-skin="\/manual\/skins\/fern\.png"/);
+    assert.ok(html.includes('data-model="' + model + '"'));
+    if (model !== 'auto') assert.match(html, /&lt;玩家&gt;/);
+    assert.doesNotMatch(html, /<玩家>/);
+  }
+});
+
+test('team cards accept skins, avatars and text-only members under the configured base', () => {
+  const body = [
+    'members:', '  - name: "<玩家>"', '    skin: skins/fern.png', '    model: slim', '    role: "A & B"',
+    '    description: "<script>示例</script>"', '    link: https://example.org/fern',
+    '  - name: 松', '    avatar: avatars/pine.png', '  - name: 橙',
+  ].join('\n');
+  const { html } = wiki(fence('team', body)).page;
+  assert.match(html, /class="[^"]*\bmc-team(?=[" ])/);
+  assert.match(html, /data-preview-skin="\/manual\/skins\/fern\.png"[^>]*data-model="slim"/);
+  assert.equal(html.match(/data-preview-skin/g)?.length, 1);
+  assert.equal(html.match(/class="[^"]*\bmc-member(?=[" ])/g)?.length, 3);
+  for (const text of ['&lt;玩家&gt;', 'A &amp; B', '&lt;script&gt;', '橙', 'href="https://example.org/fern"',
+    'src="/manual/skins/fern.png"', 'src="/manual/avatars/pine.png"']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /<玩家>|<script>/);
+});
+
+test('disabled skin and team fences remain ordinary code without validating their contents', () => {
+  const { html } = wiki(fence('skin', 'example') + '\n\n' + fence('team', 'example'), false).page;
+  assert.match(html, /language-skin/);
+  assert.match(html, /language-team/);
+  assert.doesNotMatch(html, /mc-skin|mc-team|data-skin=/);
+});
+
+test('invalid skin and team inputs identify the original fence line', () => {
+  const invalid = {
+    skin: ['src: skins/fern.png\nmodel: other', '../fern.png', 'https://example.org/fern.png', 'skins/image.jpg'],
+    team: ['members: []', 'members: [{role: 管理}]', 'members: [null]',
+      ...['avatar: ../icon.png', 'link: http://example.org', 'link: "javascript:example"', 'model: slim',
+        'skin: skins/a.png, avatar: avatars/a.png'].map(fields => 'members: [{name: 松, ' + fields + '}]')],
+  };
+  for (const [kind, cases] of Object.entries(invalid)) {
+    for (const body of cases) {
+      const source = '# 示例\n\n' + fence(kind, body);
+      assert.throws(() => wiki(source), new RegExp('page\\.md: 第 3 行 ' + kind), body);
+    }
+  }
+});
+
+test('skin dimensions, auto detection and forced models account for both arms and legacy textures', () => {
+  for (const [w, h] of [[64, 32], [64, 64], [128, 128], [192, 96]]) assert.ok(validSkinSize(w, h));
+  for (const [w, h] of [[0, 0], [32, 32], [96, 96], [64, 48]]) assert.ok(!validSkinSize(w, h));
+  const image = { width: 128, height: 128, data: new Uint8ClampedArray(128 * 128 * 4) };
+  assert.ok(skinLayout(image).slim);
+  assert.ok(!skinLayout(image, 'classic').slim);
+  for (const [x, y] of [[54, 20], [47, 63]]) {
+    image.data.fill(0);
+    image.data[(y * 2 * 128 + x * 2) * 4 + 3] = 255;
+    assert.ok(!skinLayout(image).slim);
+    assert.ok(skinLayout(image, 'slim').slim);
+  }
+  assert.deepEqual(skinLayout({ ...image, height: 64 }, 'slim'), { legacy: true, slim: false, scale: 2 });
+});
+
+test('the 3D view projects separate face textures, composites headwear and mirrors legacy arms', () => {
+  const texture = { width: 64, height: 32, data: new Uint8ClampedArray(64 * 32 * 4) };
+  function paint(x, y, width, height, color) {
+    for (let row = y; row < y + height; row++) {
+      for (let col = x; col < x + width; col++) texture.data.set(color, (row * 64 + col) * 4);
+    }
+  }
+  paint(8, 8, 8, 8, [255, 0, 0, 255]);
+  paint(24, 8, 8, 8, [0, 0, 255, 255]);
+  paint(40, 8, 8, 8, [0, 255, 0, 128]);
+  paint(44, 20, 4, 12, [255, 255, 0, 255]);
+  let frame;
+  const ctx = {
+    canvas: { width: 112, height: 152 },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData(image) { frame = image.data; },
+  };
+  function pixel(x, y) {
+    const i = (y * ctx.canvas.width + x) * 4;
+    return [...frame.slice(i, i + 4)];
+  }
+  const render = skinRenderer(ctx, texture, skinLayout(texture));
+  render(0, 0, false);
+  assert.deepEqual(pixel(56, 28), [255, 0, 0, 255]);
+  assert.equal(pixel(30, 72)[3], 255);
+  assert.equal(pixel(82, 72)[3], 255);
+  render(0, 0, true);
+  assert.deepEqual(pixel(56, 28), [127, 128, 0, 255]);
+  render(180, 0, true);
+  assert.deepEqual(pixel(56, 28), [0, 0, 255, 255]);
 });
 
 test('command cards render shorthand and escape YAML text including argument descriptions', () => {

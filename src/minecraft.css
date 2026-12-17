@@ -1,5 +1,7 @@
 @import url('./command.css');
 @import url('./server.css');
+@import url('./team.css');
+@import url('./skin.css');
 
 .prose .mc-item {
   padding: 2px 4px;
