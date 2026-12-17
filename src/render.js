@@ -1,4 +1,4 @@
-import { site, categories } from './config.js';
+import { site, categories, aboutTitle } from './config.js';
 import { themeMode } from './appearance.js';
 import { brandMark, icon, escape as e } from './icons.js';
 import { renderCollection, renderArticle, renderJourney, renderAbout, checklist, saveButton, entryIcon } from './pages.js';
@@ -29,7 +29,7 @@ function sidebar(route, category, base, saved) {
         ${categories.map((cat) => navItem(cat.title, cat.icon, base + 'category/' + cat.id + '/', category === cat.id)).join('')}
       </div>
     </nav>
-    <div class="sidebar-bottom">${navItem('使用说明', 'help', base + 'about/', route === 'about')}</div>
+    <div class="sidebar-bottom">${navItem(site.about?.label?.trim() || aboutTitle(), site.about?.icon || 'book-open', base + 'about/', route === 'about')}</div>
   </aside>`;
 }
 
@@ -39,7 +39,7 @@ function githubLink(url) {
 }
 
 function topbar(route, article, category, base, theme) {
-  const titles = { updates: '最近更新', saved: '我的收藏', journey: '冒险清单', about: '使用说明' };
+  const titles = { updates: '最近更新', saved: '我的收藏', journey: '冒险清单', about: aboutTitle() };
   const label = article?.title || category?.title || (Object.hasOwn(titles, route) ? titles[route] : '页面不存在');
   const parent = article && category ? `<a href="${base}category/${category.id}/">${e(category.title)}</a>${icon('chevron-right', '', 15)}` : '';
   const dark = theme === 'dark';
@@ -123,7 +123,8 @@ function home(entries, base, saved, progress) {
     <section class="recent-section">
       <div class="section-heading"><h2>最近更新</h2><a class="section-link" href="${base}updates/">查看全部 ${icon('arrow-right', '', 16)}</a></div>
       <div class="home-panel">${recent.length ? recent.map((entry) => recentRow(entry, base, saved)).join('') : `<div class="empty-state">
-        <p>暂无词条</p><a class="text-link" href="${base}about/#writing">添加第一篇词条 ${icon('arrow-right', '', 16)}</a>
+        <p>暂无词条，可在 <code>content/分类名/</code> 下添加第一篇词条。</p>
+        <a class="text-link" href="${base}about/#writing">${e(aboutTitle())} ${icon('arrow-right', '', 16)}</a>
       </div>`}</div>
     </section>
     ${checklist.length ? homeTasks(base, progress) : ''}
@@ -139,7 +140,7 @@ function footer(route) {
   </footer>`;
 }
 
-export function renderApp({ route = '', entries, base = '/', saved = [], progress = [], theme = 'light' }) {
+export function renderApp({ route = '', entries, base = '/', about, saved = [], progress = [], theme = 'light' }) {
   const published = new Set(entries.map((entry) => entry.slug));
   saved = [...new Set(saved)].filter((slug) => published.has(slug));
   const article = route.startsWith('wiki/') && entries.find((entry) => entry.slug === route.slice(5));
@@ -149,7 +150,7 @@ export function renderApp({ route = '', entries, base = '/', saved = [], progres
   else if (article) content = renderArticle({ slug: article.slug, entries, base, saved });
   else if (category || ['saved', 'updates'].includes(route)) content = renderCollection({ route, entries, base, saved });
   else if (route === 'journey') content = renderJourney({ entries, base, progress });
-  else if (route === 'about') content = renderAbout({ base });
+  else if (route === 'about') content = renderAbout({ about });
   else content = renderArticle({ slug: '', entries, base, saved });
   return `<a href="#main-content" class="skip-link">跳到主要内容</a>
     ${sidebar(route, category?.id, base, saved)}

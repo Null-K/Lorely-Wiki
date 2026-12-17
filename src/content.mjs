@@ -170,6 +170,7 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
 
   md.core.ruler.push('wiki_heading_ids', (state) => {
     const used = new Set(['app', 'main-content', 'sidebar', 'recipe', 'overlay-root', 'toast', 'search-dialog', 'global-search', 'search-caption', 'search-results', 'lorely-item-tooltip']);
+    if (!entry.slug) used.add('writing');
     for (let index = 0; index < state.tokens.length; index += 1) {
       const token = state.tokens[index];
       if (token.type !== 'heading_open') continue;
@@ -313,7 +314,11 @@ function normalizeRecipe(value, file) {
 }
 
 /** Read Markdown entries and build a linkable static-wiki content index. */
-export function loadContent({ dir, categories, base = '/', minecraft = true, servers = configuredServers }) {
+export function loadContent(options) {
+  return loadWiki(options).entries;
+}
+
+export function loadWiki({ dir, categories, base = '/', minecraft = true, servers = configuredServers }) {
   if (!path.isAbsolute(dir)) throw new Error('loadContent: "dir" must be an absolute path');
   if (!Array.isArray(categories)) throw new Error('loadContent: "categories" must be a list');
   if (typeof base !== 'string' || !base.startsWith('/') || !base.endsWith('/')) {
@@ -406,5 +411,15 @@ export function loadContent({ dir, categories, base = '/', minecraft = true, ser
     delete entry._wikiLinks;
     delete entry._byFile;
   }
-  return entries;
+
+  // Resolve links like a normal article, without registering the page as a wiki entry.
+  const file = path.join(dir, 'about.md');
+  if (!fs.existsSync(file)) return { entries, about: { html: '', summary: '' } };
+  const { data, body } = parseDocument(fs.readFileSync(file, 'utf8'), file);
+  const page = {
+    file, text: stripLeadingH1(body), summary: stringField(data, 'summary', file),
+    toc: [], _byFile: byFile, _wikiLinks: new Set(), _searchTerms: new Set(),
+  };
+  const html = createMarkdown(page, lookup, base, minecraft, servers).render(page.text);
+  return { entries, about: { html, summary: page.summary } };
 }

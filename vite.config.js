@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import path from 'node:path';
-import { loadContent } from './src/content.mjs';
+import { loadWiki } from './src/content.mjs';
 import { wikiAssets } from './scripts/wiki-assets.mjs';
 import { categories, legacyKeys, site, storageKeys } from './src/config.js';
 import { animationMode, themeMode } from './src/appearance.js';
@@ -39,9 +39,12 @@ export default defineConfig({
         const pathname = req.url?.split('?')[0] || '';
         if (!pathname.startsWith(base)) return next();
         const file = pathname.slice(base.length);
-        if (!/^(?:wiki-data|wiki-search|wiki\/[^/]+\/body)\.json$/.test(file)) return next();
+        if (!/^(?:wiki-data|wiki-search|(?:wiki\/[^/]+|about)\/body)\.json$/.test(file)) return next();
         try {
-          files ??= wikiAssets(loadContent({ dir: path.resolve('content'), categories, base, minecraft: site.minecraft }));
+          if (!files) {
+            const { entries, about } = loadWiki({ dir: path.resolve('content'), categories, base, minecraft: site.minecraft });
+            files = wikiAssets(entries, about);
+          }
           const data = files.get(decodeURIComponent(file));
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           if (!data) res.statusCode = 404;

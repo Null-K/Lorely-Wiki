@@ -1,5 +1,5 @@
 // Keys are paths on disk. Only the public URLs encode the slug.
-export function wikiAssets(entries) {
+export function wikiAssets(entries, about) {
   const files = new Map();
   const index = [];
   const search = Object.create(null);
@@ -10,5 +10,6 @@ export function wikiAssets(entries) {
   }
   files.set('wiki-data.json', index);
   files.set('wiki-search.json', search);
+  if (about) files.set('about/body.json', { html: about.html });
   return files;
 }

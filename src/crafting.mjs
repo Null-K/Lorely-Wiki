@@ -26,6 +26,7 @@ export function renderCrafting(source, entry, lookup, base) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('请使用 YAML 键值表');
   const { size, slots, kind } = layout(data);
   const { result = entry.slug, count = 1 } = data;
+  if (!entry.slug && !result) throw new Error('独立页面中的合成表需用 result 指定产物词条');
   if (!Number.isSafeInteger(count) || count < 1) throw new Error('count 必须是正整数');
 
   function resolve(key) {

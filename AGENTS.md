@@ -8,6 +8,7 @@ Lorely 用 Markdown 编写游戏词条，通过 Vite 和原生 JavaScript 生成
 | --- | --- |
 | 新增或修改词条 | 查看 `content/<分类 ID>/` 下的同类词条。可参考[物品](./content/items/diamond.md)、[装备与配方](./content/equipment/diamond-pickaxe.md)、[图文指南](./content/guides/first-night.md) |
 | 修改站名、首页、分类、主题或冒险清单 | 编辑 `src/config.js` 中的 `site`、`categories`、`journeyTasks` |
+| 修改侧边栏底部页面 | 在 `src/config.js` 的 `site.about` 设置名称和图标，在 `content/about.md` 编辑正文 |
 | 更换图片或标志 | 像素图放在 `public/sprites/`，场景图放在 `public/scenes/`，网站图标、侧边栏和加载页共用 `public/favicon.svg` |
 | 修改界面或交互 | `src/render.js` 负责站点外框和首页，`src/pages.js` 负责词条、列表等页面，`src/main.js` 负责交互。样式见 `src/style.css` 和 `src/content.css` |
 | 扩展 Markdown 或数据格式 | 先读 `src/content.mjs`，再核对 `scripts/wiki-assets.mjs`、`src/data.js` 和对应页面的渲染逻辑 |
@@ -131,6 +132,13 @@ id: demo
 - **首页**　`site.home` 中的 `heroImage`、`heroImageSmall` 和 `heroAlt` 控制横幅、小屏横幅和替代文字。`startSlug` 填已发布词条的 slug，`startLabel` 设置按钮文字。目标缺失时按钮会转向最近更新。
 - **分类**　在 `categories` 添加包含 `id`、`title`、`icon`、`description` 的对象，按需填 `image`，再创建同名内容目录。`id` 使用唯一的字母、数字、下划线或连字符组合。`icon` 取自 `src/icons.js` 的 `nodes`，新增 Lucide 图标时同时导入并注册。
 - **冒险清单**　`journeyTasks` 每项使用 `{ id, title, detail, slug }`。任务进度按 `id` 保存，修改文案时保持 ID 稳定。`slug` 和首页的 `startSlug` 都要与目标文件名大小写一致。空数组可隐藏清单入口。`site.journeyLabel` 和 `site.journeyDescription` 控制清单的标题和说明。
+
+### 侧边栏底部页面
+
+- 在 [src/config.js](./src/config.js) 的 `site.about` 中设置 `title`，默认值为“关于文档”。侧栏、面包屑、页面标题和浏览器标签页共用这个名称。若只想缩短侧栏文字，可另设 `label`，如“关于”。`icon` 填 [src/icons.js](./src/icons.js) 已注册的 Lucide 图标键，如 `book-open`。
+- 在 [content/about.md](./content/about.md) 里用 Markdown 写正文，章节从 `##` 开始。页面标题以配置为准，会自动略过正文开头的一级标题。可用 YAML 的 `summary` 设置页面描述，默认取正文首段。
+- 支持 `[[钻石]]`、`[工作台](./blocks/crafting-table.md)` 等词条链接，也支持提示块和 Minecraft 组件。合成表须用 `result` 指定产物词条。图片路径相对 `public/`，以 `/` 开头，如 `![森林](/scenes/forest.webp)`。
+- 改名后页面地址仍为 `/about/`。该页不计入词条总数，也不出现在站内搜索和最近更新中。
 
 ## 本地验证与交付
 

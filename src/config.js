@@ -14,6 +14,11 @@ export const site = {
   searchHint: '搜索词条、标签或正文…',
   demoNotice: '本示例为非官方 Minecraft 项目，与 Mojang 或 Microsoft 无关，且未经其批准。',
   version: 'Java Edition',
+  about: {
+    title: '关于文档', // 侧栏、面包屑和页面标题，正文在 content/about.md
+    // label: '关于', // 可选，仅修改侧栏文字
+    icon: 'book-open',
+  },
   home: {
     heroImage: 'scenes/valley.webp',
     heroImageSmall: 'scenes/valley-small.webp', // 可选的小屏横幅，留空时使用 heroImage
@@ -22,6 +27,10 @@ export const site = {
     startLabel: '度过第一晚',
   },
 };
+
+export function aboutTitle() {
+  return site.about?.title?.trim() || '关于文档';
+}
 
 // 用 server 代码块的 id 引用。仅 status: true 时，访客浏览器会向 MCStatus.io 查询该地址。
 export const servers = {

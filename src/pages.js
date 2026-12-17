@@ -1,4 +1,4 @@
-import { site, categories, journeyTasks } from './config.js';
+import { aboutTitle, site, categories, journeyTasks } from './config.js';
 import { entryIcon, icon, escape as e } from './icons.js';
 export { entryIcon };
 
@@ -136,23 +136,11 @@ export function renderJourney({ entries, base, progress }) {
   </section>`;
 }
 
-export function renderAbout({ base }) {
-  const sample = [
-    '---', 'title: 钻石镐', 'tags: [工具, 采矿]', 'sprite: sprites/diamond-pickaxe.png',
-    'stats:', '  耐久度: 1561',
-    ...(site.minecraft === false ? [
-      'recipe:', '  - item: diamond', '    count: 3', '  - item: stick', '    count: 2',
-      '---', '# 钻石镐', '', '在[[工作台]]上用 3 颗[[钻石]]和 2 根[[木棍]]合成。'
-    ] : [
-      '---', '# 钻石镐', '', '在[[工作台]]合成，需要 3 颗 :item[diamond] 和 2 根 :item[stick]。',
-      '', '```crafting', 'grid:', '  - [diamond, diamond, diamond]', '  - [null, stick, null]', '  - [null, stick, null]', '```',
-      '', '## 查看帮助', '', '```command', '/help', '```',
-      '', '## 服务器信息', '', '```server', 'name: 生存服', 'address: play.example.com', 'status: false', '```'
-    ])
-  ].join('\n');
-  return `<section class="about-page">
-    <header class="page-heading"><div><h1>使用说明</h1><p>用 Markdown 编写词条，构建后生成静态 Wiki 站点。</p></div></header>
-    ${site.demoNotice ? `<p class="demo-note">${e(site.demoNotice)}</p>` : ''}
-    <div class="about-grid"><section class="about-card" id="writing"><h2>${icon('file', '', 18)}编辑词条</h2><p>在 <code>content/分类名/词条名.md</code> 新建词条页面。标题、标签和属性写在 frontmatter 中。</p><p>使用 <code>[[slug|显示文字]]</code> 链接词条，目录、相关链接和配方会在构建时生成。</p><pre class="code-block"><code>${e(sample)}</code></pre></section><div class="about-card-stack"><section class="about-card"><h2>${icon('sliders', '', 18)}自定义</h2><p>在 <code>src/config.js</code> 修改站点信息、强调色和分类。图标使用 Lucide，静态资源放入 <code>public/</code>。</p></section><section class="about-card"><h2>${icon('compass', '', 18)}发布</h2><p>运行 <code>npm run build</code>，将生成的 <code>dist/</code> 部署到 GitHub Pages 或 Cloudflare Pages。</p></section><section class="about-card about-note"><h2>${icon('bookmark', '', 18)}本地数据</h2><p>收藏和清单进度保存在当前浏览器，更换设备时不会自动同步。</p><a class="text-link" href="${e(base)}">返回首页${icon('arrow-right', '', 16)}</a></section></div></div>
-  </section>`;
+export function renderAbout({ about }) {
+  return `<div class="article-layout about-page">
+    <article class="article-main">
+      <header class="article-header"><h1>${e(aboutTitle())}</h1></header>
+      <div class="prose" id="writing">${about?.html ?? ''}</div>
+    </article>
+  </div>`;
 }

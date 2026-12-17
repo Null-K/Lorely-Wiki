@@ -8,6 +8,7 @@ import { brandMark, icon, escape as e } from './icons.js';
 import { installCodeCopy } from './copy-code.js';
 
 const base = import.meta.env.BASE_URL;
+const about = { url: base + 'about/' };
 const app = document.querySelector('#app');
 const read = (key, fallback) => {
   try {
@@ -118,6 +119,10 @@ function toast(text) {
   element.classList.add('visible');
   toastTimer = setTimeout(() => element.classList.remove('visible'), 2800);
 }
+function currentArticle() {
+  if (route === 'about') return about;
+  if (route.startsWith('wiki/')) return entries.find(item => item.slug === route.slice(5));
+}
 function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   closeItemPreview?.();
   stopServers?.();
@@ -126,14 +131,13 @@ function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   if (!keepScroll) recipeAmount = 1;
   const navScroll = document.querySelector('.sidebar nav')?.scrollTop || 0;
   if (!reuse) {
-    app.innerHTML = renderApp({ route, entries, base, saved, progress, theme });
+    app.innerHTML = renderApp({ route, entries, base, about, saved, progress, theme });
     document.body.classList.remove('menu-open');
   }
   document.querySelector('.sidebar nav').scrollTop = navScroll;
   if (/Mac|iPhone|iPad/.test(navigator.platform)) app.querySelector('.search-trigger kbd').textContent = '⌘ K';
   if (entering) app.querySelector('main').classList.add('page-enter');
-  const heading = app.querySelector('main h1');
-  document.title = pageTitle(route && heading?.textContent.replace(/。$/, ''));
+  document.title = pageTitle(route && app.querySelector('main h1')?.textContent);
   if (document.querySelector('#collection-search')) {
     document.querySelector('#collection-search').value = collectionState.query;
     const sort = document.querySelector('#sort-control');
@@ -146,7 +150,7 @@ function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   }
   const prose = app.querySelector('.article-main .prose');
   if (prose) {
-    const entry = entries.find((item) => item.slug === route.slice(5));
+    const entry = currentArticle();
     if (entry && entry.html === undefined) showArticle(prose, entry);
     prepareArticle(prose);
   }
@@ -451,7 +455,7 @@ try {
   saved = saved.filter((slug) => entries.some((entry) => entry.slug === slug));
   // The static build already contains the complete article. Preserve it on
   // first visit and cache its markup for client-side back/forward navigation.
-  const article = route.startsWith('wiki/') && entries.find((item) => item.slug === route.slice(5));
+  const article = currentArticle();
   const prose = app.querySelector('.article-main .prose');
   if (article && prose) article.html = prose.innerHTML;
   const typedQuery = app.querySelector('#collection-search')?.value;
