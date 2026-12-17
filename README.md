@@ -1,12 +1,8 @@
 <h1 align="center">Lorely</h1>
 
 <p align="center">
-  <a href="https://github.com/Null-K/Lorely-Wiki/stargazers">
-    <img src="https://img.shields.io/github/stars/Null-K/Lorely-Wiki?style=flat-square&logo=github&color=f59e0b" alt="GitHub Stars">
-  </a>
-  <a href="https://github.com/Null-K/Lorely-Wiki/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/Null-K/Lorely-Wiki?style=flat-square&color=10b981" alt="License">
-  </a>
+  <img src="https://img.shields.io/github/stars/Null-K/Lorely-Wiki?style=flat-square&logo=github&color=f59e0b" alt="GitHub Stars">
+  <img src="https://img.shields.io/github/license/Null-K/Lorely-Wiki?style=flat-square&color=10b981" alt="License">
   <img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js">
   <img src="https://img.shields.io/badge/Built%20with-Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
 </p>
