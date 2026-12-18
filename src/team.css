@@ -42,6 +42,8 @@ ul.mc-team {
 /* Face and headwear start at (8, 8) and (40, 8) on both 64×64 and 64×32 sheets. */
 .mc-avatar-skin img {
   position: absolute;
+  /* Give the cropped sheet a visible intersection before its intrinsic size is known. */
+  aspect-ratio: auto 1;
   top: -100%;
   left: -100%;
   max-width: none;
@@ -49,7 +51,7 @@ ul.mc-team {
   height: auto;
   image-rendering: pixelated;
 }
-.mc-avatar-skin img + img { left: -500%; }
+.mc-avatar-skin img + img, .mc-avatar-skin lorely-image + lorely-image img { left: -500%; }
 .mc-avatar-skin { transition: var(--motion, box-shadow .15s); }
 .mc-avatar-skin:has(> button:is(:hover, :focus-visible)) { box-shadow: 0 0 0 2px var(--accent); }
 @media (forced-colors: active) {

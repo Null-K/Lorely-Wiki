@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon, isPackedImage } from './icons.js';
 import { skinCard } from './skin-card.js';
 import { validSkinSize, skinLayout, skinRenderer } from './skin-model.js';
 
@@ -57,13 +57,18 @@ function bindView(card, render) {
 
 async function mountSkin(card) {
   const image = new Image();
-  image.src = card.dataset.skin;
   try {
-    await image.decode();
+    if (isPackedImage(card.dataset.skin)) {
+      const { loadPreview } = await import('./packed-images.js');
+      await loadPreview(image, card.dataset.skin, () => card.isConnected);
+    } else {
+      image.src = card.dataset.skin;
+      await image.decode();
+    }
     if (!card.isConnected) return;
     const { naturalWidth: width, naturalHeight: height } = image;
     if (!validSkinSize(width, height)) {
-      card.querySelector('.skin-status').textContent = '皮肤尺寸不符，请使用 64×64 或 64×32 的 PNG 文件。';
+      card.querySelector('.skin-status').textContent = '皮肤尺寸不符，请使用 64×64、64×32 或等比例整数倍尺寸。';
       return;
     }
     const sheet = document.createElement('canvas');
@@ -79,7 +84,7 @@ async function mountSkin(card) {
     card.querySelector('.skin-model').textContent = layout.slim ? '细臂' : '宽臂';
     card.dataset.ready = '';
   } catch (error) {
-    card.querySelector('.skin-status').textContent = '无法显示皮肤，请检查 PNG 文件和路径。';
+    card.querySelector('.skin-status').textContent = '无法显示皮肤，请检查文件和路径。';
     console.warn('皮肤预览失败', card.dataset.skin, error);
   }
 }

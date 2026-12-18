@@ -30,10 +30,23 @@ export function brandMark(base, size = 36) {
   return `<img class="brand-mark" src="${escape(base)}favicon.svg" width="${size}" height="${size}" alt="">`;
 }
 
+export const isPackedImage = url => /^[^?#]*[.]limg(?:[?#]|$)/i.test(url);
+
+// Leave ordinary images native, including responsive hero image selection.
+export function imageTag(url, attrs, small = '') {
+  if (isPackedImage(url) || isPackedImage(small)) {
+    const mobile = small ? ` data-small="${escape(small)}"` : '';
+    return `<lorely-image data-src="${escape(url)}"${mobile}><img ${attrs} draggable="false"></lorely-image>`;
+  }
+  const image = `<img src="${escape(url)}" ${attrs}>`;
+  if (!small) return image;
+  return `<picture><source media="(max-width: 760px)" srcset="${escape(small)}">${image}</picture>`;
+}
+
 // Keep the 16×16 artwork on an integer grid, independently of the Lucide fallback.
 export function entryIcon(entry, base, { size = 32, fallback, fallbackSize = 22, className = '', lazy = false } = {}) {
   if (!entry?.sprite) return fallback ? icon(fallback, className, fallbackSize) : '';
-  return `<img class="entry-sprite${className ? ' ' + escape(className) : ''}" src="${escape(base + entry.sprite)}" width="${size}" height="${size}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ''}>`;
+  return imageTag(base + entry.sprite, `class="entry-sprite${className ? ' ' + escape(className) : ''}" width="${size}" height="${size}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ''}`);
 }
 
 export function icon(name, className = '', size = 20) {

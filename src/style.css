@@ -150,6 +150,8 @@ kbd { font-family: inherit; font-size: 12px; line-height: 1.55; padding: 0 5px; 
 .hero p span + span { border-left: 1px solid #ffffff59; padding-left: 13px; margin-left: 13px; }
 .hero :focus-visible { outline-color: #fff; }
 .entry-sprite { object-fit: contain; flex: none; }
+lorely-image { display: contents; }
+lorely-image > img[draggable=false] { -webkit-touch-callout: none; user-select: none; }
 .pixel-art { image-rendering: pixelated; }
 .home-categories, .home-bottom { margin-top: 28px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; min-height: 26px; }

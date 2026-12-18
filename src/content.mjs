@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { parse as parseYaml } from 'yaml';
-import { entryIcon } from './icons.js';
+import { entryIcon, escape as e, imageTag, isPackedImage } from './icons.js';
+import { imageResolver } from './image-path.js';
 import { parseMinecraftText, renderTextRuns } from './minecraft-text.js';
 import { renderCommand } from './command.mjs';
 import { renderCrafting } from './crafting.mjs';
@@ -190,8 +191,17 @@ function installWikiLinkRule(md, lookup, base, minecraft) {
   });
 }
 
-function createMarkdown(entry, lookup, base, minecraft, servers) {
+function createMarkdown(entry, lookup, base, minecraft, servers, imagePath) {
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+  const image = md.renderer.rules.image;
+  md.renderer.rules.image = (tokens, index, options, env, renderer) => {
+    const token = tokens[index];
+    const url = token.attrGet('src');
+    if (!isPackedImage(url) || !url.startsWith(base) || url.startsWith('//')) return image(tokens, index, options, env, renderer);
+    const alt = renderer.renderInlineAsText(token.children, options, env);
+    const title = token.attrGet('title');
+    return imageTag(url, `alt="${e(alt)}" loading="lazy" decoding="async"${title ? ` title="${e(title)}"` : ''}`);
+  };
   installWikiLinkRule(md, lookup, base, minecraft);
   if (minecraft) {
     installMinecraftTextRule(md);
@@ -206,14 +216,14 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
           return `<div class="mc-text mc-text-block">${renderTextRuns(runs)}</div>\n`;
         }
         if (kind === 'command') return renderCommand(token.content);
-        if (kind === 'skin') return renderSkin(token.content, base);
-        if (kind === 'team') return renderTeam(token.content, base);
+        if (kind === 'skin') return renderSkin(token.content, base, imagePath);
+        if (kind === 'team') return renderTeam(token.content, base, imagePath);
         if (kind === 'crafting') return renderCrafting(token.content, entry, lookup, base);
         if (kind === 'trade') return renderTrade(token.content, entry, lookup, base);
         if (kind === 'permissions') return renderPermissions(token.content, entry);
         if (kind === 'server') {
           const server = parseServer(token.content, servers);
-          server.icon = normalizeImage(server.icon, entry.file, 'icon');
+          server.icon = imagePath(normalizeImage(server.icon, entry.file, 'icon'));
           entry._searchTerms.add(server.name);
           entry._searchTerms.add(server.address);
           return renderServer(server, base);
@@ -304,8 +314,9 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
           token.attrSet('decoding', 'async');
           const src = token.attrGet('src') ?? '';
           if (src.startsWith('/') && !src.startsWith('//')) {
-            const clean = src.replace(/^\/+/, '');
-            token.attrSet('src', clean.startsWith(base.replace(/^\/+|\/+$/g, '') + '/') ? `/${clean}` : `${base}${clean}`);
+            const local = src.slice(src.startsWith(base) ? base.length : 1);
+            const file = local.split(/[?#]/, 1)[0];
+            token.attrSet('src', base + imagePath(file) + local.slice(file.length));
           }
         }
       }
@@ -382,7 +393,8 @@ export function loadContent(options) {
   return loadWiki(options).entries;
 }
 
-export function loadWiki({ dir, categories, base = '/', minecraft = true, servers = configuredServers }) {
+export function loadWiki({ dir, categories, base = '/', minecraft = true, servers = configuredServers, protectImages = false }) {
+  const imagePath = imageResolver(protectImages);
   if (!path.isAbsolute(dir)) throw new Error('loadContent: "dir" must be an absolute path');
   if (!Array.isArray(categories)) throw new Error('loadContent: "categories" must be a list');
   if (typeof base !== 'string' || !base.startsWith('/') || !base.endsWith('/')) {
@@ -413,8 +425,8 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
     const summary = stringField(data, 'summary', file);
     const tags = stringList(data, 'tags', file);
     const aliases = stringList(data, 'aliases', file);
-    const sprite = normalizeImage(data.sprite ?? '', file, 'sprite');
-    const image = normalizeImage(data.image ?? '', file);
+    const sprite = imagePath(normalizeImage(data.sprite ?? '', file, 'sprite'));
+    const image = imagePath(normalizeImage(data.image ?? '', file));
     const rarity = stringField(data, 'rarity', file);
     const updated = stringField(data, 'updated', file);
     if (updated && !validDate(updated)) fail(file, '"updated" must be a real date in YYYY-MM-DD format');
@@ -456,7 +468,7 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
     for (const line of [...(entry.lore ?? []), ...(entry.enchantments ?? [])]) {
       if (/[§&<]/.test(line)) entry._searchTerms.add(plainText(parseMinecraftText(line)));
     }
-    const md = createMarkdown(entry, lookup, base, minecraft, servers);
+    const md = createMarkdown(entry, lookup, base, minecraft, servers, imagePath);
     entry.html = md.render(entry.text);
     if (entry._drops) {
       try {
@@ -498,6 +510,6 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
     file, text: stripLeadingH1(body), summary: stringField(data, 'summary', file),
     toc: [], _byFile: byFile, _wikiLinks: new Set(), _searchTerms: new Set(),
   };
-  const html = createMarkdown(page, lookup, base, minecraft, servers).render(page.text);
+  const html = createMarkdown(page, lookup, base, minecraft, servers, imagePath).render(page.text);
   return { entries, about: { html, summary: page.summary } };
 }

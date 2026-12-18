@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import path from 'node:path';
 import { loadWiki } from './src/content.mjs';
 import { wikiAssets } from './scripts/wiki-assets.mjs';
+import { protectImages } from './scripts/protect-images.mjs';
 import { categories, legacyKeys, site, storageKeys } from './src/config.js';
 import { animationMode, themeMode } from './src/appearance.js';
 import { brandMark, escape as e } from './src/icons.js';
@@ -10,7 +11,12 @@ const base = process.env.WIKI_BASE_PATH || '/';
 
 export default defineConfig({
   base,
-  plugins: [{
+  // Vite replaces the default deny list when a custom one is provided.
+  server: { fs: { deny: [
+    '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+    '**/private-images/**',
+  ] } },
+  plugins: [site.protectImages === true && protectImages(), {
     name: 'wiki-content',
     transformIndexHtml(html) {
       const theme = themeMode(site.theme);
@@ -42,7 +48,7 @@ export default defineConfig({
         if (!/^(?:wiki-data|wiki-search|(?:wiki\/[^/]+|about)\/body)\.json$/.test(file)) return next();
         try {
           if (!files) {
-            const { entries, about } = loadWiki({ dir: path.resolve('content'), categories, base, minecraft: site.minecraft });
+            const { entries, about } = loadWiki({ dir: path.resolve('content'), categories, base, minecraft: site.minecraft, protectImages: site.protectImages });
             files = wikiAssets(entries, about);
           }
           const data = files.get(decodeURIComponent(file));

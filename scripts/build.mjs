@@ -13,7 +13,7 @@ const base = process.env.WIKI_BASE_PATH || '/';
 if (!base.startsWith('/') || !base.endsWith('/') || /[?#\\\s]/.test(base) || base.includes('//') || base.split('/').includes('..')) {
   throw new Error('WIKI_BASE_PATH must be an absolute directory path such as / or /my-wiki/.');
 }
-const { entries, about } = loadWiki({ dir: path.join(root, 'content'), categories, base, minecraft: site.minecraft });
+const { entries, about } = loadWiki({ dir: path.join(root, 'content'), categories, base, minecraft: site.minecraft, protectImages: site.protectImages });
 
 await build({ configFile: path.join(root, 'vite.config.js'), root });
 
@@ -30,7 +30,7 @@ const routes = [
   { route: 'about', title: aboutTitle(), description: about.summary },
 ];
 function pageHtml({ route, title, description }) {
-  const content = renderApp({ route, entries, base, about });
+  const content = renderApp({ route, entries, base, about, protectImages: site.protectImages });
   const fullTitle = e(pageTitle(title));
   const html = template
     .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${fullTitle}</title>`)

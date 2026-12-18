@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.mjs",
+    "pack:images": "node scripts/pack-images.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs"
   },
@@ -18,5 +19,8 @@
     "markdown-it": "^15.1.0",
     "vite": "^8.4.4",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
   }
 }

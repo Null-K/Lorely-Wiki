@@ -1,5 +1,5 @@
 import { aboutTitle, site, categories, journeyTasks } from './config.js';
-import { entryIcon, icon, escape as e } from './icons.js';
+import { entryIcon, icon, escape as e, imageTag } from './icons.js';
 export { entryIcon };
 
 const categoryFor = (id) => categories.find((category) => category.id === id);
@@ -105,7 +105,7 @@ export function renderArticle({ slug, entries, base, saved }) {
           ${saveButton(entry, saved)}
         </div>
       </header>
-      ${entry.image ? `<img class="article-image" src="${e(`${base}${entry.image}`)}" alt="${e(entry.title)}" />` : ''}
+      ${entry.image ? imageTag(base + entry.image, `class="article-image" alt="${e(entry.title)}"`) : ''}
       <div class="prose">${entry.html ?? ''}</div>
       ${related.length ? `<section class="article-backlinks"><h2>相关词条</h2><div class="backlinks">${related.map((relatedEntry) => `<a href="${e(pathFor(base, relatedEntry.slug))}"><span>${e(relatedEntry.title)}</span>${icon('arrow-up-right', '', 16)}</a>`).join('')}</div></section>` : ''}
     </article>

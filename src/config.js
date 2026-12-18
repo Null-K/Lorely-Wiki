@@ -7,6 +7,7 @@ export const site = {
   theme: 'auto',    // 'auto' 跟随系统，允许手动切换 | 'light' 强制亮色 | 'dark' 强制暗色
   animations: 'on', // 'on' 强制启用 | 'off' 强制禁用 | 'system' 跟随系统
   backToTop: true,  // 向下滚动 300px 后显示返回顶部按钮，设为 false 可关闭
+  protectImages: true, // 自动混淆 public/ 下的内容图片，无需改写路径。公开仓库中的原图仍可下载
   minecraft: true,  // 启用彩色文本、物品提示与来源、用途，以及 command / crafting / trade / server / permissions / skin / team 代码块
   githubUrl: 'https://github.com/Null-K/Lorely-Wiki',
   journeyLabel: '第一天生存指南',

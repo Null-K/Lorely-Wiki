@@ -9,7 +9,7 @@ Lorely 用 Markdown 编写游戏词条，通过 Vite 和原生 JavaScript 生成
 | 新增或修改词条 | 查看 `content/<分类 ID>/` 下的同类词条。可参考[物品](./content/items/diamond.md)、[装备与配方](./content/equipment/diamond-pickaxe.md)、[图文指南](./content/guides/first-night.md) |
 | 修改站名、首页、分类、主题或冒险清单 | 编辑 `src/config.js` 中的 `site`、`categories`、`journeyTasks` |
 | 修改侧边栏底部页面 | 在 `src/config.js` 的 `site.about` 设置名称和图标，在 `content/about.md` 编辑正文 |
-| 更换图片或标志 | 像素图放在 `public/sprites/`，场景图放在 `public/scenes/`，网站图标、侧边栏和加载页共用 `public/favicon.svg` |
+| 更换图片或标志 | 公开像素图放在 `public/sprites/`，场景图放在 `public/scenes/`，网站图标、侧边栏和加载页共用 `public/favicon.svg`。私有材质见下文“图片混淆” |
 | 修改界面或交互 | `src/render.js` 负责站点外框和首页，`src/pages.js` 负责词条、列表等页面，`src/main.js` 负责交互。样式见 `src/style.css` 和 `src/content.css` |
 | 扩展 Markdown 或数据格式 | 先读 `src/content.mjs`，再核对 `scripts/wiki-assets.mjs`、`src/data.js` 和对应页面的渲染逻辑 |
 
@@ -74,6 +74,22 @@ recipe:
 - 双链支持 `[[钻石]]`、`[[diamond|钻石]]` 和 `[[钻镐]]`。省略显示文字时直接显示输入的目标。也可写相对文件链接，如从 `items/` 链接到 `[工作台](../blocks/crafting-table.md)`。成功解析的词条链接和配方材料都会产生反向链接。
 - 正文插图写成 `![森林](/scenes/forest.webp)`，保留开头的 `/`。提示块沿用示例中的引用格式，支持 `NOTE`、`TIP`、`IMPORTANT`、`WARNING` 和 `CAUTION`。
 - 只改显示名称时，保留原文件名，并考虑把旧标题加入 `aliases`。重命名文件会改变网址和收藏标识。移动、改名、删除或转为草稿前，查找双链、相对路径、配方、首页入口和清单中的引用。别名不能恢复旧网址。
+
+### 图片混淆
+
+**全站自动混淆**　在 [src/config.js](./src/config.js) 中将 `site.protectImages` 设为 `true`。默认值为 `false`，关闭时 `public/` 中的文件原样发布。开启后继续用 `sprite: sprites/diamond.png` 和 `![森林](/scenes/forest.webp)` 等原有写法。`npm run dev` 按需生成展示图，`npm run build` 自动处理 `public/` 下的内容图片，只向 `dist/` 写入对应的 `.limg` 展示图，如 `sprites/diamond.png.limg`。无需运行手动打包命令，也不要把生成路径写回词条。
+
+- [自动处理脚本](./scripts/protect-images.mjs)按扩展名识别 PNG、JPEG、WebP、GIF、AVIF、SVG 和 TIFF，包含未引用的文件。保留像素尺寸和透明度，大幅不透明 JPEG、WebP 和 AVIF 使用有损压缩，SVG 转为位图。APNG 请先转为动画 WebP。转换失败或与已有文件重名会中止构建。
+- 网站图标 `public/favicon.svg`、已有的 `.limg` 和其他文件原样保留。外链不处理。自定义 CSS、手写下载链接和第三方插件中的路径不会自动替换。切换配置后重新构建，核对发布目录和页面显示。
+
+**手动处理私有原图**　全站开关只影响站点输出，公开仓库里的 `public/` 原图仍可被下载。两种方式可以一起使用。需要避免提交原图时，把原图放在项目根目录的 `private-images/`。该目录由 Git 忽略，本地开发服务也拒绝直接访问。已经提交或发布过的原图可能仍留在历史版本和缓存中。
+
+1. 在本地把需要展示的静态 PNG、JPEG 或 WebP 放入 `private-images/`，可分子目录。例如 `private-images/items/sword.png`。只放打算生成展示版的图片，文件名会公开。
+2. 运行 `npm run pack:images`。[处理脚本](./scripts/pack-images.mjs)会递归生成 `public/packed/items/sword.limg`，清除元数据、保留透明度，最长边默认限制为 1024 像素，不放大小图。可用 `npm run pack:images -- 256` 将本次所有图片的最长边限制为 256 像素。避免同目录同名不同扩展名。
+3. 把脚本输出的路径填入 `sprite: packed/items/sword.limg` 或 `image: packed/items/sword.limg`，正文用 `![长剑](/packed/items/sword.limg)`。分类图、首页横幅、服务器图标、团队头像和皮肤也可用 `.limg`。皮肤展示版的尺寸仍须满足下文的模型要求。
+4. 源图更新后重新运行命令。提交 Markdown 和生成的 `.limg` 即可，普通构建无需原图。删除或改名时检查旧的 `public/packed/` 文件，脚本不会自动删除它们。不要将原图副本留在 `public/`，也不要提交原图。
+
+混淆图片依赖 JavaScript。浏览器可以还原展示版，用户仍能截图或提取像素，尤其是原尺寸的小图标和皮肤。对需要保密的材质，只使用可公开的缩略图、带水印的预览图或渲染截图。修改后运行 `node --test tests/packed-images.test.mjs`。
 
 ### Minecraft 组件
 
@@ -251,7 +267,7 @@ members:
 
 - **皮肤预览**　在 `skin` 中用 `src` 指定皮肤，`name` 和 `model` 可省略。也可只写一行 `skins/fern.png`。拖动模型或聚焦后按方向键旋转，按 `Home` 重置视角，点击图层按钮切换外层。
 - **团队成员**　在 `team` 中用 `members` 列出至少一名成员，也可直接写 YAML 列表。每人必填 `name`，可选 `role`、`description` 和 `link`（HTTPS 链接）。填 `skin` 可点击头像查看 3D 皮肤，也可改用 `avatar` 指定普通本地头像。两者互斥，都省略时显示姓名首字。只有填写 `skin` 的成员可设置 `model`。
-- **文件与模型**　`src`、`skin` 和 `avatar` 均填相对 `public/` 的路径，省略 `public/` 前缀。皮肤使用本地 PNG，支持 64×64、旧版 64×32（仅宽臂）及其等比例整数倍尺寸。`model` 默认用 `auto` 根据手臂贴图的透明留白判断，也可指定 `classic`（宽臂）或 `slim`（细臂）。浏览器按需加载皮肤，预览失败时按页面提示检查路径、格式和尺寸。
+- **文件与模型**　`src`、`skin` 和 `avatar` 均填相对 `public/` 的路径，省略 `public/` 前缀。皮肤使用本地 PNG 或由它生成的 `.limg` 展示文件，支持 64×64、旧版 64×32（仅宽臂）及其等比例整数倍尺寸。`model` 默认用 `auto` 根据手臂贴图的透明留白判断，也可指定 `classic`（宽臂）或 `slim`（细臂）。浏览器按需加载皮肤，预览失败时按页面提示检查路径、格式和尺寸。
 
 ## 定制站点
 
@@ -259,6 +275,7 @@ members:
 
 - **站点信息**　`site.title`、`game`、`version`、`description`、`author` 控制名称、游戏、版本、简介和署名。`site.githubUrl` 填 HTTPS 地址，留空可隐藏按钮。更换游戏时同步核对 `demoNotice` 和首页文案。
 - **外观**　`site.accent` 设置强调色。`theme` 默认 `'auto'`，跟随系统并允许手动切换，`'light'` 和 `'dark'` 强制指定配色。`animations` 默认 `'on'`，也可用 `'off'` 禁用或 `'system'` 跟随系统。`backToTop` 使用布尔值。
+- **图片混淆**　`site.protectImages` 默认关闭。设为 `true` 自动混淆本地内容图片，详见[图片混淆](#图片混淆)。
 - **首页**　`site.home` 中的 `heroImage`、`heroImageSmall` 和 `heroAlt` 控制横幅、小屏横幅和替代文字。`startSlug` 填已发布词条的 slug，`startLabel` 设置按钮文字。目标缺失时按钮会转向最近更新。
 - **分类**　在 `categories` 添加包含 `id`、`title`、`icon`、`description` 的对象，按需填 `image`，再创建同名内容目录。`id` 使用唯一的字母、数字、下划线或连字符组合。`icon` 取自 `src/icons.js` 的 `nodes`，新增 Lucide 图标时同时导入并注册。
 - **冒险清单**　`journeyTasks` 每项使用 `{ id, title, detail, slug }`。任务进度按 `id` 保存，修改文案时保持 ID 稳定。`slug` 和首页的 `startSlug` 都要与目标文件名大小写一致。空数组可隐藏清单入口。`site.journeyLabel` 和 `site.journeyDescription` 控制清单的标题和说明。
@@ -277,6 +294,7 @@ members:
 | 目的 | 命令 |
 | --- | --- |
 | 首次安装锁文件中的依赖 | `npm ci` |
+| 本地生成混淆展示图 | `npm run pack:images` |
 | 边编辑边预览 | `npm run dev` |
 | 验证内容并生成静态页面 | `npm run build` |
 | 本地查看最近一次构建 | `npm run preview` |

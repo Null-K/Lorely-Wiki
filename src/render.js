@@ -1,6 +1,7 @@
 import { site, categories, aboutTitle } from './config.js';
 import { themeMode } from './appearance.js';
-import { brandMark, icon, escape as e } from './icons.js';
+import { imageResolver } from './image-path.js';
+import { brandMark, icon, escape as e, imageTag } from './icons.js';
 import { renderCollection, renderArticle, renderJourney, renderAbout, checklist, saveButton, entryIcon } from './pages.js';
 
 export function pageTitle(heading) {
@@ -57,9 +58,9 @@ function topbar(route, article, category, base, theme) {
   </header>`;
 }
 
-function categoryCard(cat, total, base) {
+function categoryCard(cat, total, base, imagePath) {
   const art = cat.image
-    ? `<img src="${e(base + cat.image)}" width="64" height="64" alt="">`
+    ? imageTag(base + imagePath(cat.image), 'width="64" height="64" alt=""')
     : icon(cat.icon, '', 32);
   return `<a class="category-card" href="${base}category/${cat.id}/">
     <span class="category-art">${art}</span>
@@ -97,7 +98,8 @@ function homeTasks(base, progress) {
   </section>`;
 }
 
-function home(entries, base, saved, progress) {
+function home(entries, base, saved, progress, protectImages) {
+  const imagePath = imageResolver(protectImages);
   const intro = site.home;
   const gameLabel = [site.game, site.version].filter(Boolean).join(' ');
   const start = entries.find((entry) => entry.slug === intro.startSlug);
@@ -105,10 +107,8 @@ function home(entries, base, saved, progress) {
   const totals = new Map();
   for (const { category } of entries) totals.set(category, (totals.get(category) || 0) + 1);
   return `<section class="hero" aria-labelledby="hero-title">
-    ${intro.heroImage ? `<picture>
-      ${intro.heroImageSmall ? `<source media="(max-width: 760px)" srcset="${e(base + intro.heroImageSmall)}">` : ''}
-      <img src="${e(base + intro.heroImage)}" class="hero-scene" alt="${e(intro.heroAlt)}" fetchpriority="high">
-    </picture>` : ''}
+    ${intro.heroImage ? imageTag(base + imagePath(intro.heroImage), `class="hero-scene" alt="${e(intro.heroAlt)}" fetchpriority="high"`,
+      intro.heroImageSmall ? base + imagePath(intro.heroImageSmall) : '') : ''}
     <div class="hero-content">
       <h1 id="hero-title">${e(site.title)}</h1>
       <p>${gameLabel ? `<span>${e(gameLabel)}</span>` : ''}<span>${entries.length} 个词条</span></p>
@@ -117,7 +117,7 @@ function home(entries, base, saved, progress) {
   </section>
   ${categories.length ? `<section class="home-categories">
     <div class="section-heading"><h2>词条分类</h2></div>
-    <div class="category-grid">${categories.map((cat) => categoryCard(cat, totals.get(cat.id) || 0, base)).join('')}</div>
+    <div class="category-grid">${categories.map((cat) => categoryCard(cat, totals.get(cat.id) || 0, base, imagePath)).join('')}</div>
   </section>` : ''}
   <div class="home-bottom">
     <section class="recent-section">
@@ -140,13 +140,13 @@ function footer(route) {
   </footer>`;
 }
 
-export function renderApp({ route = '', entries, base = '/', about, saved = [], progress = [], theme = 'light' }) {
+export function renderApp({ route = '', entries, base = '/', about, saved = [], progress = [], theme = 'light', protectImages = false }) {
   const published = new Set(entries.map((entry) => entry.slug));
   saved = [...new Set(saved)].filter((slug) => published.has(slug));
   const article = route.startsWith('wiki/') && entries.find((entry) => entry.slug === route.slice(5));
   const category = categories.find((cat) => article ? article.category === cat.id : route === `category/${cat.id}`);
   let content;
-  if (!route) content = home(entries, base, saved, progress);
+  if (!route) content = home(entries, base, saved, progress, protectImages);
   else if (article) content = renderArticle({ slug: article.slug, entries, base, saved });
   else if (category || ['saved', 'updates'].includes(route)) content = renderCollection({ route, entries, base, saved });
   else if (route === 'journey') content = renderJourney({ entries, base, progress });

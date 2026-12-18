@@ -141,7 +141,7 @@ function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
   if (!keepScroll) recipeAmount = 1;
   const navScroll = document.querySelector('.sidebar nav')?.scrollTop || 0;
   if (!reuse) {
-    app.innerHTML = renderApp({ route, entries, base, about, saved, progress, theme });
+    app.innerHTML = renderApp({ route, entries, base, about, saved, progress, theme, protectImages: site.protectImages });
     document.body.classList.remove('menu-open');
   }
   document.querySelector('.sidebar nav').scrollTop = navScroll;
@@ -510,3 +510,19 @@ try {
 } finally {
   document.documentElement.classList.remove('loading');
 }
+
+// Register after caching the prerendered article, before it contains temporary blob URLs.
+customElements.define('lorely-image', class extends HTMLElement {
+  async connectedCallback() {
+    try {
+      const { mountImage } = await import('./packed-images.js');
+      if (this.isConnected && !this.cleanup) this.cleanup = mountImage(this);
+    } catch (error) {
+      console.warn('混淆图片组件加载失败', error);
+    }
+  }
+  disconnectedCallback() {
+    this.cleanup?.();
+    this.cleanup = null;
+  }
+});
