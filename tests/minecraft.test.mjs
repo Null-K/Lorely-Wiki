@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadContent } from '../src/content.mjs';
+import { loadContent, loadWiki } from '../src/content.mjs';
 import { getServerStatus } from '../src/server-status.js';
 import { parseMotd } from '../src/motd.js';
 import { validSkinSize, skinLayout, skinRenderer } from '../src/skin-model.js';
@@ -449,6 +449,89 @@ test('invalid metadata, commands and recipes identify the offending file', () =>
     'grid: [[gem, stick], [null]]',
   ]) {
     assert.throws(() => wiki(fence('crafting', body)), /page\.md/);
+  }
+});
+
+test('permission tables compare prices, limits and accessible flags with searchable colored labels', () => {
+  const { page } = wiki(fence('permissions', [
+    'title: 会员等级', 'groups:', '  - {name: 玩家, price: 0}',
+    '  - {name: "星<gold>河</gold>", price: ¥15 / 月, highlight: true}',
+    'permissions:', '  - {name: 家园, values: [1, "1"]}',
+    '  - {name: 彩色聊天, node: chat.color, values: [false, true]}',
+    '  - {name: 称号, values: [无, "§a探§b险家"]}',
+  ].join('\n')));
+  assert.match(page.html, /<figure class="mc-permissions">[\s\S]*<table\b/);
+  assert.match(page.html, /<th\b[^>]*scope="col"[^>]*>[\s\S]*玩家[\s\S]*>0</);
+  assert.equal(page.html.match(/<th\b[^>]*scope="row"/g)?.length, 3);
+  assert.equal(page.html.match(/<td\b[^>]*class="is-highlighted"/g)?.length, 3);
+  assert.equal(page.html.match(/<tr class="is-same">/g)?.length, 1);
+  assert.match(page.html, /aria-label="无权限"[\s\S]*aria-label="有权限"/);
+  for (const text of ['会员等级', '¥15 / 月', 'chat.color', 'type="checkbox"', '仅显示差异', '--mc-color:#ffaa00', '--mc-color:#55ffff']) {
+    assert.ok(page.html.includes(text), text);
+  }
+  assert.match(page.text, /星河/);
+  assert.match(page.text, /探险家/);
+});
+
+test('permission filters are omitted when all rows match or all rows differ', () => {
+  const table = values => fence('permissions', 'groups: [{name: A}, {name: B}]\npermissions: [{name: 限额, values: ' + values + '}]');
+  const { html } = wiki(table('[0, 0]') + '\n\n' + table('[0, 3]')).page;
+  assert.match(html, /权限组对比/);
+  assert.equal(html.match(/<figure class="mc-permissions">/g)?.length, 2);
+  assert.equal(html.match(/<tr class="is-same">/g)?.length, 1);
+  assert.doesNotMatch(html, /type="checkbox"|仅显示差异/);
+});
+
+test('permission comparisons preserve color differences and ignore column highlighting', () => {
+  const { html } = wiki(fence('permissions', [
+    'groups: [{name: A}, {name: B, highlight: true}, {name: C}]',
+    'permissions:',
+    '  - {name: 头衔, values: ["§a玩家", "§a玩家", "§b玩家"]}',
+    '  - {name: 称号, values: ["§6向导", "&6向导", "<gold>向导</gold>"]}',
+  ].join('\n'))).page;
+  assert.match(html, /仅显示差异/);
+  assert.match(html, /<tr>\s*<th scope="row">头衔/);
+  assert.match(html, /<tr class="is-same">\s*<th scope="row">称号/);
+});
+
+test('about pages escape permission data and disabled fences skip component validation', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lorely-permissions-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'about.md'), fence('permissions', [
+    'title: "<标题>"', 'groups: [{name: "<玩家>"}, {name: VIP, price: "<价格>"}]',
+    'permissions: [{name: "<权限>", node: "<节点>", values: [false, "<script>示例</script>"]}]',
+  ].join('\n')));
+  const { about } = loadWiki({ dir, categories: [] });
+  assert.match(about.html, /mc-permissions/);
+  for (const label of ['标题', '玩家', '价格', '权限', '节点', 'script']) {
+    assert.ok(about.html.includes('&lt;' + label + '&gt;'), label);
+  }
+  assert.doesNotMatch(about.html, /<script>/);
+  const { page } = wiki(fence('permissions', 'invalid'), false);
+  assert.match(page.html, /language-permissions/);
+  assert.doesNotMatch(page.html, /mc-permissions/);
+});
+
+test('invalid permission tables identify the field and the original fence line', () => {
+  const groups = 'groups: [{name: 玩家}, {name: VIP}]';
+  const rows = 'permissions: [{name: 聊天, values: [false, true]}]';
+  for (const [body, field] of [
+    [rows, 'groups'], [groups, 'permissions'], [groups + '\npermissions: []', 'permissions'],
+    ['groups: [{name: 玩家}]\n' + rows, 'groups'],
+    ['groups: [{name: 玩家}, {}]\n' + rows, 'name'],
+    ['groups: [{name: VIP}, {name: "§a vip "}]\n' + rows, 'groups'],
+    [groups + '\npermissions: [{name: Fly, values: [0, 1]}, {name: fly, values: [1, 2]}]', 'permissions'],
+    [groups + '\n' + rows.replace('聊天', '" "'), 'name'],
+    [groups + '\n' + rows + '\ntitle: " "', 'title'], [groups + '\n' + rows + '\nextra: 1', 'extra'],
+    ...['price: -1', 'price: .inf', 'price: false', 'highlight: 1', 'typo: 1'].map(value =>
+      ['groups: [{name: 玩家}, {name: VIP, ' + value + '}]\n' + rows, value.split(':')[0]]),
+    ...['node: 2', 'typo: 1'].map(value =>
+      [groups + '\n' + rows.replace('聊天', '聊天, ' + value), value.split(':')[0]]),
+    ...['[1]', '[1, 2, 3]', '[0, null]', '[0, .nan]', '[0, {}]', '[0, " "]'].map(values =>
+      [groups + '\n' + rows.replace('[false, true]', values), 'values']),
+  ]) {
+    const source = '---\ntitle: 示例\n---\n# 示例\n\n' + fence('permissions', body);
+    assert.throws(() => wiki(source), new RegExp('page\\.md: 第 6 行 permissions 组件格式错误：.*' + field), body);
   }
 });
 

@@ -95,7 +95,7 @@ recipe:
 ```
 ````
 
-- 传统格式支持 `§` 和 `&`，包括下文 MOTD 列出的 RGB 写法、样式和重置。正文与物品提示框使用 Java 版规则。普通段落、行内代码、指令和其他代码块中的颜色标记按原文显示。
+- 传统格式支持 `§` 和 `&`，包括下文 MOTD 列出的 RGB 写法、样式和重置。正文、物品提示框和权限组对比使用 Java 版规则。普通段落中未用 `:mc[]` 包裹的文字、行内代码和指令中的颜色标记按原文显示。
 - 支持 MiniMessage 的命名色、`<#55ff77>`、`<color:gold>`（别名 `colour`、`c`），以及 `bold/b`、`italic/i/em`、`underlined/u`、`strikethrough/st`。标签可嵌套，用同名结束标签恢复上一层样式。`<!bold>` 或 `<bold:false>` 关闭加粗，`<reset>` 重置，`<newline>` 和 `<br>` 换行。
 - `<gradient:red:gold:yellow>` 按字渐变，`<transition:red:gold:0.5>` 取一个过渡色，末尾可选相位范围为 -1 至 1。`<rainbow>` 支持反向和整数相位，如 `<rainbow:!2>`。这些颜色静态显示。
 - `\<` 显示字面量 `<`。`obfuscated/obf` 和 `§k` 保留可读文字。仅解析上述显示样式，`click`、`hover` 等不支持的标签按原文显示。消息内部不再解析 Markdown 或双链。
@@ -197,6 +197,35 @@ id: demo
 - `§l` 加粗，`§o` 斜体，`§r` 重置。Java 版 `§m` 为删除线、`§n` 为下划线，基岩版这两个代码表示材质颜色。`§k` 保留原文，不做随机闪烁。
 - [状态查询](./src/server-status.js) 优先读取 `motd.raw`，缺失或为空时回退到 `motd.clean`。[公告渲染](./src/motd.js)也支持上述 MiniMessage 显示样式。只有 `<b>`、`<i>`、`<u>` 这类单字母标签时保留原文，可用 `<bold>` 等完整标签。仅允许预定义样式和六位十六进制颜色，使用 `textContent` 写入文字，忽略 `motd.html`，保留换行。
 - [服务器卡片样式](./src/server.css) 为彩色公告使用深色底板，并适当提亮过暗的文字。验证两种主题下的多行公告、颜色重置、基岩版扩展色，以及刷新后切回纯文本或离线时是否清除了旧样式。
+
+#### 权限组对比
+
+在词条或关于页用 `permissions` 代码块展示各等级的价格和权限。完整示例见[会员等级与权限](./content/guides/permission-groups.md)。价格和权限由作者填写，组件不连接服务器或处理支付。
+
+````markdown
+```permissions
+title: 会员等级
+groups:
+  - { name: 普通玩家, price: 免费 }
+  - { name: VIP, price: ¥15 / 月, highlight: true }
+  - { name: SVIP, price: ¥30 / 月 }
+permissions:
+  - name: 返回主城
+    values: [true, true, true]
+  - name: 家园上限
+    values: [1, 3, 5]
+  - name: 彩色聊天
+    node: chat.color
+    values: [false, true, true]
+  - name: 聊天前缀
+    values: ['§7[玩家]', '§a[VIP]', '<gold>[SVIP]</gold>']
+```
+````
+
+- `title` 默认为“权限组对比”。`groups` 至少列出两个等级，每个等级必填 `name`。可选的 `price` 填非负数字或文字，如 `500 游戏币`、`¥30 / 月`，省略时隐藏该等级的价格。`highlight: true` 用站点强调色突出整列。
+- `permissions` 至少有一行，每行填 `name` 和 `values`，可用 `node` 补充插件权限节点。**按 `groups` 的顺序为每个等级填一个值**，调整等级顺序时同步调整每一行。用布尔值 `true` 和 `false` 显示对勾和叉号，也可填数字或文字，如 `30 秒`、`不限`。
+- 等级名称和文字型权限值可直接写颜色代码或 MiniMessage，建议用 YAML 单引号包围。等级名去除样式后不能重名，权限项名称也不能重复，比较时忽略大小写和首尾空白。
+- 同时存在相同项和差异项时，表格会显示“仅显示差异”开关。筛选按每行的显示内容比较，保留颜色不同的称号，忽略整列高亮。窄屏下可横向滚动，首列固定。修改[组件](./src/permissions.mjs)或[样式](./src/permissions.css)后运行 `node --test tests/minecraft.test.mjs`。
 
 #### 玩家皮肤与团队
 

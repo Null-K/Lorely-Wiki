@@ -7,6 +7,7 @@ import { parseMinecraftText, renderTextRuns } from './minecraft-text.js';
 import { renderCommand } from './command.mjs';
 import { renderCrafting } from './crafting.mjs';
 import { renderTrade } from './trade.mjs';
+import { renderPermissions } from './permissions.mjs';
 import { appendItemRelations, resolveItem } from './item-relations.mjs';
 import { servers as configuredServers } from './config.js';
 import { parseServer, renderServer } from './server.mjs';
@@ -209,6 +210,7 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
         if (kind === 'team') return renderTeam(token.content, base);
         if (kind === 'crafting') return renderCrafting(token.content, entry, lookup, base);
         if (kind === 'trade') return renderTrade(token.content, entry, lookup, base);
+        if (kind === 'permissions') return renderPermissions(token.content, entry);
         if (kind === 'server') {
           const server = parseServer(token.content, servers);
           server.icon = normalizeImage(server.icon, entry.file, 'icon');
