@@ -83,10 +83,8 @@
   scrollbar-width: thin;
 }
 .mc-server-motd.is-colored:not([hidden]) {
-  padding: 10px 12px;
-  max-height: calc(6.4em + 20px);
-  border: 0;
-  border-radius: 8px;
+  padding-left: 0;
+  border-left: 0;
   text-align: center;
 }
 .mc-server-address {

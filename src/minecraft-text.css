@@ -1,30 +1,23 @@
-.mc-text, .mc-server-motd.is-colored {
-  --mc-min-lightness: .68;
-  background: light-dark(#3b4147, #282c31);
-  color: #f5f6f7;
-  text-shadow: 0 1px 1px #0005;
-}
 .mc-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.mc-text-inline {
-  display: inline-block;
-  max-width: 100%;
-  padding: .06em .36em;
-  border-radius: 5px;
-  font-size: .94em;
-  line-height: 1.5;
+.mc-text-block { margin: 0 0 14px; }
+
+.mc-text > span, .mc-server-motd.is-colored > span {
+  /* Vary the lightness limit with the source color to preserve gradients. */
+  color: light-dark(
+    oklch(from var(--mc-color) min(l, .35 + .16 * l) c h),
+    oklch(from var(--mc-color) max(l, .73 + .12 * l) c h)
+  );
 }
-.mc-text-block {
-  margin: 16px 0;
-  padding: 12px clamp(12px, 3vw, 18px);
-  border-radius: 10px;
-  line-height: 1.8;
+@supports not (color: oklch(from red min(l, .5) c h)) {
+  .mc-text > span, .mc-server-motd.is-colored > span {
+    color: color-mix(in srgb, var(--mc-color) 30%, var(--ink));
+  }
 }
-.mc-text > span, .mc-server-motd.is-colored > span,
+
 .item-tooltip :is(.item-lore, .item-enchantments) > span {
   color: var(--mc-color, inherit);
-  /* Lift dark ink a little more on the softer shared background. */
-  color: oklch(from var(--mc-color, currentColor) max(l, var(--mc-min-lightness, .6) + .1 * l) c h);
+  color: oklch(from var(--mc-color, currentColor) max(l, .6 + .1 * l) c h);
 }
