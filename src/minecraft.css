@@ -2,6 +2,8 @@
 @import url('./server.css');
 @import url('./team.css');
 @import url('./skin.css');
+@import url('./trade.css');
+@import url('./item-relations.css');
 
 .prose .mc-item {
   padding: 2px 4px;
@@ -22,6 +24,7 @@
 }
 
 .mc-crafting {
+  scroll-margin-top: 84px;
   margin: 16px 0;
   padding: 20px 8px;
   border-radius: 12px;
@@ -37,6 +40,7 @@
   align-items: center;
   gap: clamp(10px, 5cqi, 32px);
 }
+.mc-crafting:is(:target, .hash-target) { border-color: var(--focus-border); box-shadow: 0 0 0 2px var(--focus-halo); }
 .mc-grid { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
 .mc-grid-2 { grid-template-columns: repeat(2, 48px); }
 .mc-crafting .mc-slot {

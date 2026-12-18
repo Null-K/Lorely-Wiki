@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import { entryIcon, escape as e, icon } from './icons.js';
+import { recordRelation, resolveItem } from './item-relations.mjs';
 
 const stations = {
   furnace: { name: '熔炉', fields: ['input', 'fuel'] },
@@ -98,19 +99,16 @@ export function renderCrafting(source, entry, lookup, base) {
   if (!entry.slug && !result) throw new Error('独立页面中的合成表需用 result 指定产物词条');
   if (!Number.isSafeInteger(count) || count < 1) throw new Error('count 必须是正整数');
 
-  function resolve(key) {
-    if (typeof key !== 'string' || !key.trim()) throw new Error('物品名必须是非空字符串');
-    const item = lookup.get(key.trim().toLocaleLowerCase());
-    if (!item) throw new Error(`找不到已发布的物品「${key}」`);
-    if (item !== entry) entry._wikiLinks.add(item.slug);
-    entry._searchTerms.add(item.title);
-    return item;
-  }
-
   const totals = new Map();
+  // Shaped grids and workstations can use the same items in different slots.
+  const layout = data.ingredients === undefined ? [] : undefined;
+  let fuel;
   function slot(key, position, consumed = true) {
-    const item = resolve(key);
-    if (consumed) totals.set(item.slug, (totals.get(item.slug) ?? 0) + 1);
+    const item = resolveItem(key, entry, lookup);
+    if (consumed) {
+      totals.set(item.slug, (totals.get(item.slug) ?? 0) + 1);
+      layout?.push([position, item.slug]);
+    } else fuel = item.slug;
     const image = entryIcon(item, base, { lazy: true });
     return `<a class="mc-slot" href="${e(item.url)}" data-item="${e(item.slug)}" aria-label="${position}，${e(item.title)}">${image || `<span>${e(item.title)}</span>`}</a>`;
   }
@@ -120,13 +118,13 @@ export function renderCrafting(source, entry, lookup, base) {
     : stationLayout(data, count, slot);
   if (data.type) entry._searchTerms.add(kind);
   if (data.type === 'brewing') entry._searchTerms.add('炼药台');
-  const output = resolve(result);
+  const output = resolveItem(result, entry, lookup);
+  const inputs = Array.from(totals, ([item, count]) => ({ item, count }));
+  const id = recordRelation(entry, { type: 'crafting', method: kind, inputs, layout, fuel, result: output.slug, count });
   // The first recipe for this page can also drive the existing batch calculator.
-  if (output === entry && !entry.recipe.length) {
-    entry.recipe = Array.from(totals, ([item, count]) => ({ item, count }));
-  }
+  if (output === entry && !entry.recipe.length) entry.recipe = inputs;
   const unit = data.type === 'brewing' ? '瓶' : '个';
-  return `<figure class="mc-crafting" aria-label="${kind}，${dimensions}产出 ${count} ${unit}${e(output.title)}">
+  return `<figure class="mc-crafting" id="${id}" aria-label="${kind}，${dimensions}产出 ${count} ${unit}${e(output.title)}">
     <div class="mc-recipe">
       ${html}
       <div class="mc-arrow">${icon('arrow-right', '', 24)}<span>${kind}</span></div>

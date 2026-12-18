@@ -8,7 +8,7 @@ import { getServerStatus } from '../src/server-status.js';
 import { parseMotd } from '../src/motd.js';
 import { validSkinSize, skinLayout, skinRenderer } from '../src/skin-model.js';
 
-function wiki(page, minecraft = true, servers = {}) {
+function wiki(page, minecraft = true, servers = {}, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lorely-mc-'));
   try {
     fs.mkdirSync(path.join(dir, 'items'));
@@ -17,6 +17,7 @@ function wiki(page, minecraft = true, servers = {}) {
       stick: '# 木棍',
       result: '# 成品',
       page,
+      ...extra,
     };
     for (const [slug, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, 'items', slug + '.md'), text);
     const entries = loadContent({ dir, categories: [{ id: 'items' }], base: '/manual/', minecraft, servers });
@@ -27,6 +28,8 @@ function wiki(page, minecraft = true, servers = {}) {
 }
 
 const fence = (type, body) => ['~~~' + type, body, '~~~'].join('\n');
+// Item links may also appear below the original recipe in the generated index.
+const craftingFigure = page => page.html.match(/<figure\b[^>]*class="mc-crafting"[^>]*>[\s\S]*?<\/figure>/)?.[0];
 
 test('disabling Minecraft preserves ordinary Markdown and wiki links', () => {
   const { page } = wiki([':item[gem] [[宝石]]', fence('command', 'example'), fence('crafting', 'example')].join('\n\n'), false);
@@ -230,7 +233,7 @@ test('brewing uses one ingredient per batch and one base per bottle, with option
     assert.match(page.html, /酿造台|炼药台/);
     assert.match(page.text, /酿造台/);
     assert.match(page.text, /炼药台/);
-    assert.equal(page.html.match(/data-item="stick"/g)?.length, count);
+    assert.equal(craftingFigure(page).match(/data-item="stick"/g)?.length, count);
     if (count > 1) {
       assert.match(page.html, /data-item="result"/);
       assert.match(page.text, /成品/);
@@ -241,16 +244,18 @@ test('brewing uses one ingredient per batch and one base per bottle, with option
 
 test('one item can be both brewing ingredient and fuel without doubling its cost', () => {
   const { page, gem } = wiki(fence('crafting', 'type: brewing\ningredient: gem\nbase: stick\nfuel: 晶体'));
-  assert.equal(page.html.match(/data-item="gem"/g)?.length, 2);
+  assert.equal(craftingFigure(page).match(/data-item="gem"/g)?.length, 2);
   assert.deepEqual(page.recipe, [{ item: 'gem', count: 1 }, { item: 'stick', count: 1 }]);
   assert.deepEqual(gem.backlinks, ['page']);
+  assert.equal(gem.html.match(/<li>/g)?.length, 1);
+  assert.match(gem.html, /燃料/);
 });
 
 test('smithing lists template, base and addition in slot order regardless of YAML order', () => {
   const { page } = wiki(fence('crafting', 'type: smithing\naddition: result\ntemplate: 晶体\nbase: 木棍'));
   assert.deepEqual(page.recipe, ['gem', 'stick', 'result'].map(item => ({ item, count: 1 })));
   assert.match(page.html, /锻造台/);
-  assert.deepEqual([...page.html.matchAll(/data-item="([^"]+)"/g)].map(m => m[1]), ['gem', 'stick', 'result', 'page']);
+  assert.deepEqual([...craftingFigure(page).matchAll(/data-item="([^"]+)"/g)].map(m => m[1]), ['gem', 'stick', 'result', 'page']);
 });
 
 test('stonecutting yields multiple items per input and respects the host recipe and Minecraft switch', () => {
@@ -283,6 +288,146 @@ test('invalid workstation types, slots, references and yields identify the sourc
   ]) {
     const source = '# 示例\n\n' + fence('crafting', body);
     assert.throws(() => wiki(source), /page\.md: 第 3 行 crafting/, body);
+  }
+});
+
+test('trades resolve both prices and rewards, inherit levels and link to individual offers', () => {
+  const { page, gem, result, stick } = wiki(fence('trade', [
+    'profession: "工具匠 <A>"', 'level: 2', 'trades:',
+    '  - cost: [{ item: 晶体, count: 7 }, 木棍]', '    result: result', '    count: 3', '    maxUses: 12',
+    '  - cost: result', '    result: GEM', '    level: 大师',
+  ].join('\n')));
+  assert.match(page.html, /class="mc-trade"/);
+  assert.match(page.html, /工具匠 &lt;A&gt;/);
+  assert.doesNotMatch(page.html + gem.html, /<A>/);
+  for (const word of ['学徒', '大师', '宝石', '成品']) assert.ok(page.text.includes(word), word);
+  assert.match(page.html, /学徒[\s\S]*大师/);
+  assert.match(page.html, /×7[\s\S]*×3/);
+  assert.match(page.html, /最多 12 次/);
+  assert.match(page.html, /src="\/manual\/sprites\/gem\.png"/);
+  assert.match(page.html, /href="\/manual\/wiki\/gem\/"/);
+  assert.deepEqual([...page.html.matchAll(/data-item="([^"]+)"/g)].map(m => m[1]), ['gem', 'stick', 'result', 'result', 'gem']);
+  assert.deepEqual(page.recipe, []);
+  assert.doesNotMatch(page.html, /mc-relations/);
+  for (const item of [gem, result, stick]) assert.deepEqual(item.backlinks, ['page']);
+  const ids = [...page.html.matchAll(/class="mc-trade-row"[^>]*\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(ids.length, 2);
+  assert.notEqual(ids[0], ids[1]);
+  assert.match(gem.html, /物品来源/);
+  assert.match(gem.html, /物品用途/);
+  assert.match(gem.html, /工具匠/);
+  assert.doesNotMatch(gem.html, /data-item="gem"/);
+  for (const id of ids) assert.ok(gem.html.includes('href="/manual/wiki/page/#' + id + '"'));
+  assert.ok(stick.html.includes('#' + ids[0] + '"'));
+  assert.ok(!stick.html.includes('#' + ids[1] + '"'));
+});
+
+test('a trade on its reward page can coexist with a crafting recipe without changing batch counts', () => {
+  const trade = fence('trade', 'trades: [{cost: {item: gem, count: 4}, result: page}]');
+  const recipe = fence('crafting', 'ingredients: [stick]');
+  const { page, gem, stick } = wiki(trade + '\n\n' + recipe);
+  assert.match(page.html, /村民/);
+  assert.deepEqual(page.recipe, [{ item: 'stick', count: 1 }]);
+  assert.deepEqual(page.backlinks, []);
+  const sources = page.html.split('class="mc-sources"')[1];
+  assert.match(sources, /data-item="gem"/);
+  assert.match(sources, /data-item="stick"/);
+  assert.doesNotMatch(sources, /data-item="page"/);
+  for (const item of [gem, stick]) assert.match(item.html, /data-item="page"/);
+});
+
+test('duplicate recipes collapse while distinct ways to obtain the same item and fuel uses survive', () => {
+  const furnace = fence('crafting', 'type: furnace\ninput: gem\nfuel: stick\nresult: result');
+  const duplicate = fence('crafting', 'type: furnace\ninput: 晶体\nfuel: 木棍\nresult: 成品');
+  const cutter = fence('crafting', 'type: stonecutting\ninput: gem\nresult: result\ncount: 2');
+  const { page, result, gem, stick } = wiki([furnace, duplicate, cutter].join('\n\n'));
+  assert.doesNotMatch(page.html, /mc-relations/);
+  assert.match(result.html, /class="mc-sources"/);
+  assert.doesNotMatch(result.html, /mc-uses/);
+  assert.match(result.html, /熔炉/);
+  assert.match(result.html, /切石机/);
+  assert.equal(result.html.match(/data-item="gem"/g)?.length, 2);
+  assert.equal(gem.html.match(/data-item="result"/g)?.length, 2);
+  assert.match(stick.html, /class="mc-uses"/);
+  assert.match(stick.html, /燃料/);
+  assert.equal(stick.html.match(/data-item="result"/g)?.length, 1);
+  assert.doesNotMatch(stick.html, /mc-sources|切石机/);
+  assert.deepEqual(result.backlinks, ['page']);
+});
+
+test('only structured ingredients contribute uses, including frontmatter-only recipes', () => {
+  const source = '---\nrecipe: [{item: GEM, count: 3}]\n---\n[[木棍]] :item[result]';
+  const { page, gem, stick, result } = wiki(source);
+  assert.match(page.html, /mc-sources[\s\S]*data-item="gem"/);
+  assert.match(gem.html, /mc-uses[\s\S]*data-item="page"/);
+  for (const item of [stick, result]) {
+    assert.deepEqual(item.backlinks, ['page']);
+    assert.doesNotMatch(item.html, /mc-relations/);
+  }
+  const disabled = wiki(source + '\n\n' + fence('trade', 'invalid'), false);
+  assert.match(disabled.page.html, /language-trade/);
+  assert.deepEqual(disabled.page.recipe, [{ item: 'gem', count: 3 }]);
+  for (const item of Object.values(disabled)) assert.doesNotMatch(item.html, /mc-relations|mc-trade/);
+});
+
+test('drops use the published lookup, deduplicate aliases and never infer drops from links', () => {
+  const { page, gem, stick } = wiki('---\ndrops: [GEM, 晶体, 宝石, page]\n---\n[[木棍]]');
+  assert.equal(gem.html.match(/data-item="page"/g)?.length, 1);
+  assert.match(gem.html, /掉落[\s\S]*href="\/manual\/wiki\/page\/"/);
+  assert.deepEqual(gem.toc, [{ id: 'mc-sources', text: '物品来源', level: 2 }]);
+  assert.deepEqual(gem.backlinks, ['page']);
+  assert.match(page.text, /宝石/);
+  assert.doesNotMatch(page.html + stick.html, /mc-relations/);
+  assert.ok(!('_drops' in page));
+  for (const bad of ['gem', '[missing]', '[null]', '[""]']) {
+    assert.throws(() => wiki(`---\ndrops: ${bad}\n---`), /page\.md: .*drops/);
+  }
+  const disabled = wiki('---\ndrops: [gem, missing]\n---', false);
+  assert.deepEqual(disabled.gem.backlinks, []);
+  assert.doesNotMatch(disabled.gem.html, /mc-relations/);
+});
+
+test('equivalent recipes prefer the result page and keep genuinely different slot arrangements', () => {
+  const guide = fence('crafting', 'ingredients: [gem, 木棍, gem]\nresult: result');
+  const product = [
+    '---\nrecipe: [{item: gem}, {item: gem}, {item: stick}]\n---',
+    fence('crafting', 'ingredients: [stick, 宝石, 晶体]'),
+    fence('crafting', 'grid: [[gem, stick], [null, null]]'),
+    fence('crafting', 'grid: [[gem, null], [stick, null]]'),
+  ].join('\n\n');
+  const { result, gem } = wiki(guide, true, {}, { result: product });
+  assert.equal(gem.html.match(/href="\/manual\/wiki\/result\/#mc-action-/g)?.length, 3);
+  assert.doesNotMatch(gem.html, /\/wiki\/page\/|#recipe/);
+  assert.match(result.html, /href="#mc-action-1"/);
+  assert.ok(!('_relations' in result));
+});
+
+test('generated relation and offer anchors do not collide with Markdown headings', () => {
+  const trades = Array.from({ length: 5 }, (_, i) => `  - { cost: gem, result: page, level: ${i + 1} }`);
+  const { page, gem } = wiki(['## MC-Action-1', '## mc-sources', '## MC-USES',
+    fence('trade', ['trades:', ...trades].join('\n'))].join('\n\n'));
+  const ids = [...page.html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(page.toc.map(h => h.id), ['mc-action-1-section', 'mc-sources-section', 'mc-uses-section', 'mc-sources']);
+  assert.match(gem.html, /<details><summary>其他 1 项[\s\S]*#mc-action-5"/);
+});
+
+test('trade validation reports the original fence for malformed fields and unpublished items', () => {
+  const offer = 'cost: gem, result: result';
+  const rows = [
+    'cost: gem', 'result: gem', 'cost: [], result: gem', 'cost: [gem, stick, gem], result: result',
+    'cost: missing, result: gem', 'cost: gem, result: missing', 'cost: {item: gem, count: 0}, result: result',
+    'cost: {item: gem, cout: 3}, result: result',
+    ...['count: 1.5', 'count: 9007199254740992', 'maxUses: 0', 'maxUse: 2', 'level: 6', 'level: 未知']
+      .map(value => offer + ', ' + value),
+  ];
+  for (const body of [
+    'trades: []', 'trades: [null]', 'trades: {}', 'profession: 2\ntrades: [{' + offer + '}]',
+    'profesion: 农民\ntrades: [{' + offer + '}]', 'level: 0\ntrades: [{' + offer + '}]',
+    ...rows.map(row => 'trades: [{' + row + '}]'),
+  ]) {
+    const source = '---\ntitle: 示例\n---\n# 示例\n\n' + fence('trade', body);
+    assert.throws(() => wiki(source), /page\.md: 第 6 行 trade/, body);
   }
 });
 

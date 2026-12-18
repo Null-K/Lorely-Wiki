@@ -5,6 +5,8 @@ import { parse as parseYaml } from 'yaml';
 import { entryIcon } from './icons.js';
 import { renderCommand } from './command.mjs';
 import { renderCrafting } from './crafting.mjs';
+import { renderTrade } from './trade.mjs';
+import { appendItemRelations, resolveItem } from './item-relations.mjs';
 import { servers as configuredServers } from './config.js';
 import { parseServer, renderServer } from './server.mjs';
 import { renderSkin } from './skin.mjs';
@@ -155,6 +157,7 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
         if (kind === 'skin') return renderSkin(token.content, base);
         if (kind === 'team') return renderTeam(token.content, base);
         if (kind === 'crafting') return renderCrafting(token.content, entry, lookup, base);
+        if (kind === 'trade') return renderTrade(token.content, entry, lookup, base);
         if (kind === 'server') {
           const server = parseServer(token.content, servers);
           server.icon = normalizeImage(server.icon, entry.file, 'icon');
@@ -181,7 +184,8 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
       const inline = state.tokens[index + 1];
       const title = inline ? inlineText(inline) || inline.content : '';
       const rootId = headingId(title) || 'section';
-      const anchor = /^search-result-\d+$/.test(rootId) ? rootId + '-section' : rootId;
+      const reserved = /^search-result-\d+$/.test(rootId) || (minecraft && /^mc-(?:action-\d+|sources|uses)$/.test(rootId));
+      const anchor = reserved ? rootId + '-section' : rootId;
       let id = anchor;
       let suffix = 2;
       while (used.has(id)) id = `${anchor}-${suffix++}`;
@@ -369,6 +373,10 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
       url: `${base}wiki/${encodeURIComponent(slug)}/`, file, _wikiLinks: new Set(), _byFile: byFile,
     };
     if (minecraft) {
+      if (data.drops !== undefined) {
+        if (!Array.isArray(data.drops)) fail(file, 'drops 必须是物品名称数组');
+        entry._drops = data.drops;
+      }
       for (const field of ['lore', 'enchantments']) {
         if (data[field] != null) entry[field] = stringList(data, field, file);
       }
@@ -392,6 +400,13 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
     entry._searchTerms = new Set();
     const md = createMarkdown(entry, lookup, base, minecraft, servers);
     entry.html = md.render(entry.text);
+    if (entry._drops) {
+      try {
+        entry._drops = entry._drops.map(key => resolveItem(key, entry, lookup).slug);
+      } catch (error) {
+        fail(entry.file, 'drops 格式错误：' + error.message);
+      }
+    }
     // Include names and addresses even when Markdown contains only an ID.
     for (const term of entry._searchTerms) {
       if (!entry.text.includes(term)) entry.text += '\n' + term;
@@ -401,10 +416,11 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
       const ingredient = bySlug.get(part.item.toLocaleLowerCase());
       if (!ingredient) fail(entry.file, `recipe item "${part.item}" does not match a published slug`);
       part.item = ingredient.slug;
-      entry._wikiLinks.add(ingredient.slug);
+      if (ingredient !== entry) entry._wikiLinks.add(ingredient.slug);
     }
   }
 
+  if (minecraft) appendItemRelations(entries, base);
   for (const entry of entries) {
     entry.links = [...entry._wikiLinks];
     for (const slug of entry.links) {

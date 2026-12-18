@@ -63,6 +63,7 @@ recipe:
 | `sprite`、`image` | 分别为像素图标和封面。填相对 `public/` 的路径，如 `sprites/diamond.png`、`scenes/forest.webp`。没有对应文件时省略 |
 | `rarity`、`stats` | 稀有度为字符串。速览属性为键值表，值只接受字符串、有限数字或布尔值，带单位的数值写成字符串 |
 | `recipe` | 每份配方的材料列表。`item` 必须是已发布词条的 **slug**，标题和别名不能代替它。`count` 为正整数，默认 `1`。有可视化配方时通常可省略本字段 |
+| `drops` | Minecraft 掉落物字符串数组，填在掉落物品的方块或生物词条中。例如在[钻石矿石](./content/blocks/diamond-ore.md)中写 `drops: [diamond]`，钻石的来源就会列出钻石矿石。支持已发布词条的 slug、标题或别名 |
 | `updated` | 真实更新日期，如 `"2026-12-18"`。首页最近更新按此字段降序展示前四篇 |
 | `featured` | 非负数。打开搜索框且未输入关键词时，正数越小越靠前。省略或填 `0` 表示不置顶 |
 | `draft` | 布尔值。设为 `true` 会从页面、搜索和可引用的配方材料中排除该词条 |
@@ -119,7 +120,39 @@ result: stone
 - 所有配方的 `result` 默认是当前词条。在指南中展示其他产物时需明确填写。材料、燃料和产物均可用已发布词条的 slug、标题或别名，建议使用 slug。
 - `count` 是每份配方的产量，填正整数，默认 1。酿造台限 1 至 3 瓶。例如 `count: 3` 表示用 1 份药材和 3 瓶基底酿出 3 瓶药水。
 - 侧栏优先使用非空的 `recipe`，否则从第一张产出当前词条的配方汇总用量。燃料可供多次使用，`fuel` 会显示在配方中，参与搜索和反向链接，但不计入侧栏用量。
-- 修改或删除物品时检查 `:item[]` 和所有 `crafting` 代码块中的引用。改动组件后运行 `node --test tests/minecraft.test.mjs`。
+
+#### 村民交易
+
+每个 `trade` 代码块用 `trades` 列出至少一笔交易。下例取自[村民](./content/mobs/villager.md)词条，价格、等级和次数采用示例服务器的自定义设置。
+
+````markdown
+```trade
+profession: 工具匠
+level: 学徒
+trades:
+  - cost: { item: iron-ingot, count: 4 }
+    result: emerald
+    maxUses: 10
+  - level: 大师
+    cost:
+      - { item: emerald, count: 6 }
+      - diamond
+    result: diamond-pickaxe
+    maxUses: 2
+```
+````
+
+- `profession` 默认为“村民”。可选的 `level` 填新手、学徒、老手、专家、大师，或对应的整数 1 至 5。单笔交易的等级优先于代码块的默认等级。
+- 每笔交易必填 `cost` 和 `result`。支付一项时可直接写 `cost: emerald` 或用 `{ item, count }` 指定数量，支付两项时用列表。物品均可用已发布词条的 slug、标题或别名引用。
+- 与 `result` 同级的 `count` 表示换得的数量。支付和换得的数量都默认为 1。`count` 和可选的交易次数上限 `maxUses` 均须为正整数。可按职业、等级和物品标题搜索交易所在词条。
+
+#### 物品来源与用途
+
+启用 `site.minecraft` 后，构建时会在相关词条末尾和目录中自动添加“物品来源”和“物品用途”。没有数据的栏目会隐藏。可在[绿宝石](./content/items/emerald.md)页面查看交易示例。
+
+- 已发布词条中的 `recipe`、`crafting` 和 `trade` 会为产物登记来源，为材料、燃料和支付物品登记用途。燃料单独标注。`drops` 只为掉落物登记来源。
+- 相同配方或交易自动去重。点击制作方式或职业可跳到对应配方或交易行，重复配方优先链接到产物词条。普通双链、`:item[]` 和 `content/about.md` 中的组件不参与汇总。
+- 修改或删除物品时检查上述字段、代码块及 `:item[]` 的引用。配方、交易或掉落物引用未发布词条会导致构建失败。改动组件后运行 `node --test tests/minecraft.test.mjs`。
 
 #### 服务器信息与状态
 

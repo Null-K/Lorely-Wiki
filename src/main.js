@@ -165,7 +165,10 @@ function paint({ keepScroll = false, entering = false, reuse = false } = {}) {
     prepareArticle(prose);
   }
   if (recipeAmount !== 1) setRecipeAmount(recipeAmount);
-  if (keepScroll) window.scrollTo(0, y);
+  if (keepScroll) {
+    markHashTarget();
+    window.scrollTo(0, y);
+  }
 }
 async function showArticle(prose, entry) {
   prose.setAttribute('aria-busy', 'true');
@@ -244,9 +247,18 @@ function updateCollection() {
     button.setAttribute('aria-pressed', active);
   });
 }
-function scrollToHash() {
+// pushState and lazy article renders don't set the browser's :target.
+function markHashTarget() {
+  app.querySelector('.hash-target')?.classList.remove('hash-target');
   if (!location.hash) return;
-  try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }); } catch {}
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  const target = document.getElementById(id);
+  if (target?.matches('.mc-crafting, .mc-trade-row')) target.classList.add('hash-target');
+  return target;
+}
+function scrollToHash() {
+  markHashTarget()?.scrollIntoView({ behavior: 'instant' });
 }
 function navigate(url) {
   closeSearch();
@@ -441,6 +453,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Enter' && searchResults[searchIndex] && document.activeElement?.id === 'global-search') { event.preventDefault(); navigate(searchResults[searchIndex].url); }
 });
+window.addEventListener('hashchange', markHashTarget);
 window.addEventListener('popstate', () => {
   if (!ready || (route === getRoute() && !app.querySelector('.collection-page'))) return;
   closeSearch();

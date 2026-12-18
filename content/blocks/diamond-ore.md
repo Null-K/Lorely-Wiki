@@ -5,6 +5,7 @@ aliases: [Diamond Ore, 钻石矿]
 tags: [矿石, 采矿]
 updated: 2026-12-13
 sprite: sprites/diamond-ore.png
+drops: [diamond]
 stats:
   所在维度: 主世界
   最低工具: 铁镐

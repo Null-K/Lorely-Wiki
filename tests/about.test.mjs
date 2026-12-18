@@ -90,6 +90,15 @@ test('an empty wiki still has a working about anchor and no searchable entries',
   assert.equal(wiki().about.html, '');
 });
 
+test('about trades render without adding article sources, uses or backlinks', () => {
+  const { about, entries } = wiki('~~~trade\ntrades: [{cost: gem, result: ring}]\n~~~', { gem: '# 宝石', ring: '# 戒指' });
+  assert.match(about.html, /class="mc-trade-row" id="mc-action-1"/);
+  for (const entry of entries) {
+    assert.deepEqual(entry.backlinks, []);
+    assert.doesNotMatch(entry.html, /mc-relations/);
+  }
+});
+
 test('about components follow the Minecraft switch and require an explicit crafting result', () => {
   const items = { gem: '# 宝石', ring: '# 戒指' };
   const text = ':item[gem]\n\n~~~crafting\ningredients: [gem]\nresult: ring\n~~~';
