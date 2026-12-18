@@ -62,7 +62,7 @@ recipe:
 | `aliases`、`tags` | 字符串数组。别名可用于双链和搜索，标签可用于分类页筛选和搜索 |
 | `sprite`、`image` | 分别为像素图标和封面。填相对 `public/` 的路径，如 `sprites/diamond.png`、`scenes/forest.webp`。没有对应文件时省略 |
 | `rarity`、`stats` | 稀有度为字符串。速览属性为键值表，值只接受字符串、有限数字或布尔值，带单位的数值写成字符串 |
-| `recipe` | 每份配方的材料列表。`item` 必须是已发布词条的 **slug**，标题和别名不能代替它。`count` 为正整数，默认 `1`。有可视化合成表时通常可省略本字段 |
+| `recipe` | 每份配方的材料列表。`item` 必须是已发布词条的 **slug**，标题和别名不能代替它。`count` 为正整数，默认 `1`。有可视化配方时通常可省略本字段 |
 | `updated` | 真实更新日期，如 `"2026-12-18"`。首页最近更新按此字段降序展示前四篇 |
 | `featured` | 非负数。打开搜索框且未输入关键词时，正数越小越靠前。省略或填 `0` 表示不置顶 |
 | `draft` | 布尔值。设为 `true` 会从页面、搜索和可引用的配方材料中排除该词条 |
@@ -82,7 +82,10 @@ recipe:
 - 物品提示框复用 `sprite`、`rarity`、`stats`。在被引用词条的 YAML 中可加 `lore: [矿道尽头，仍有星光。]` 和 `enchantments: [效率 IV, 耐久 III]`，两者均为字符串数组。没有 Lore 时使用简介。
 - 修改提示框配色时，编辑 [src/item-tooltip.css](./src/item-tooltip.css) 顶部的 `.item-tooltip` 变量。`--tooltip-bg` 和 `--tooltip-border` 控制背景、边框，`--tooltip-rarity`、`--tooltip-enchantments`、`--tooltip-lore` 控制稀有度、附魔和物品描述的文字颜色。
 - 在 `command` 代码块内写单行指令，如 `/help`，或写 YAML。必填 `command`，以 `/` 开头。可选 `description`、`permission`、`cooldown` 为字符串，`args` 为参数名到说明的字符串映射。可用 `<必填>`、`[可选]` 标记参数。按实际插件配置写权限和冷却时间。
-- 在 `crafting` 代码块中用 `grid` 指定 2×2 或 3×3 方阵，空格填 `null`。无序配方改用 `ingredients` 列出 1 至 9 个材料，重复材料逐格填写。两种写法互斥。
+
+#### 可视化配方
+
+每张配方使用一个 `crafting` 代码块。工作台配方省略 `type`，用 `grid` 指定 2×2 或 3×3 方阵，空格填 `null`。无序配方改用 `ingredients` 列出 1 至 9 个材料，重复材料逐格填写。两种写法互斥。
 
 ````markdown
 ```crafting
@@ -95,7 +98,28 @@ count: 1
 ```
 ````
 
-`result` 默认是当前词条，`count` 是每次合成的产量，默认 1。材料和结果须引用已发布词条，建议使用 slug。侧栏优先使用非空的 `recipe`，否则从第一张产出当前词条的合成表汇总用量。修改或删除物品时同时检查 `:item[]`、`grid`、`ingredients` 和 `result`。改动组件后运行 `node --test tests/minecraft.test.mjs`。
+其他工作站用 `type` 选择，按下表填写材料，省略 `grid` 和 `ingredients`。完整示例见[工作站配方](./content/guides/workstation-recipes.md)。
+
+| 工作站 | `type` | 必填材料 | 可选燃料 |
+| --- | --- | --- | --- |
+| 熔炉 | `furnace` | `input` 原料 | `fuel` |
+| 酿造台（炼药台） | `brewing` | `ingredient` 药材、`base` 基底药水或水瓶 | `fuel` |
+| 锻造台 | `smithing` | `template` 锻造模板、`base` 装备、`addition` 添加材料 | — |
+| 切石机 | `stonecutting` | `input` 原料 | — |
+
+````markdown
+```crafting
+type: furnace
+input: cobblestone
+fuel: coal
+result: stone
+```
+````
+
+- 所有配方的 `result` 默认是当前词条。在指南中展示其他产物时需明确填写。材料、燃料和产物均可用已发布词条的 slug、标题或别名，建议使用 slug。
+- `count` 是每份配方的产量，填正整数，默认 1。酿造台限 1 至 3 瓶。例如 `count: 3` 表示用 1 份药材和 3 瓶基底酿出 3 瓶药水。
+- 侧栏优先使用非空的 `recipe`，否则从第一张产出当前词条的配方汇总用量。燃料可供多次使用，`fuel` 会显示在配方中，参与搜索和反向链接，但不计入侧栏用量。
+- 修改或删除物品时检查 `:item[]` 和所有 `crafting` 代码块中的引用。改动组件后运行 `node --test tests/minecraft.test.mjs`。
 
 #### 服务器信息与状态
 
@@ -163,7 +187,7 @@ members:
 
 - 在 [src/config.js](./src/config.js) 的 `site.about` 中设置 `title`，默认值为“关于文档”。侧栏、面包屑、页面标题和浏览器标签页共用这个名称。若只想缩短侧栏文字，可另设 `label`，如“关于”。`icon` 填 [src/icons.js](./src/icons.js) 已注册的 Lucide 图标键，如 `book-open`。
 - 在 [content/about.md](./content/about.md) 里用 Markdown 写正文，章节从 `##` 开始。页面标题以配置为准，会自动略过正文开头的一级标题。可用 YAML 的 `summary` 设置页面描述，默认取正文首段。
-- 支持 `[[钻石]]`、`[工作台](./blocks/crafting-table.md)` 等词条链接，也支持提示块和 Minecraft 组件。合成表须用 `result` 指定产物词条。图片路径相对 `public/`，以 `/` 开头，如 `![森林](/scenes/forest.webp)`。
+- 支持 `[[钻石]]`、`[工作台](./blocks/crafting-table.md)` 等词条链接，也支持提示块和 Minecraft 组件。可视化配方须用 `result` 指定产物词条。图片路径相对 `public/`，以 `/` 开头，如 `![森林](/scenes/forest.webp)`。
 - 改名后页面地址仍为 `/about/`。该页不计入词条总数，也不出现在站内搜索和最近更新中。
 
 ## 本地验证与交付

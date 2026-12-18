@@ -206,6 +206,86 @@ test('an explicit recipe takes priority over the first 2x2 grid and later altern
   assert.deepEqual(result.page.recipe, [{ item: 'stick', count: 3 }]);
 });
 
+test('furnace links the input and fuel but only counts the input per batch', () => {
+  const { page, gem, stick } = wiki(fence('crafting', 'type: furnace\ninput: 晶体\nfuel: stick'));
+  assert.deepEqual(page.recipe, [{ item: 'gem', count: 1 }]);
+  assert.deepEqual(gem.backlinks, ['page']);
+  assert.deepEqual(stick.backlinks, ['page']);
+  assert.deepEqual(page.backlinks, []);
+  assert.match(page.text, /宝石/);
+  assert.match(page.text, /木棍/);
+  assert.match(page.html, /熔炉/);
+  assert.match(page.html, /src="\/manual\/sprites\/gem\.png"/);
+  assert.match(page.html, /href="\/manual\/wiki\/stick\/"/);
+  assert.match(page.html, /data-item="stick"/);
+});
+
+test('brewing uses one ingredient per batch and one base per bottle, with optional fuel', () => {
+  const recipe = 'type: brewing\ningredient: gem\nbase: stick';
+  for (const count of [1, 2, 3]) {
+    const fields = count === 1 ? '' : '\ncount: ' + count + '\nfuel: result';
+    const { page, result } = wiki(fence('crafting', recipe + fields));
+    assert.deepEqual(page.recipe, [{ item: 'gem', count: 1 }, { item: 'stick', count }]);
+    assert.deepEqual(result.backlinks, count === 1 ? [] : ['page']);
+    assert.match(page.html, /酿造台|炼药台/);
+    assert.match(page.text, /酿造台/);
+    assert.match(page.text, /炼药台/);
+    assert.equal(page.html.match(/data-item="stick"/g)?.length, count);
+    if (count > 1) {
+      assert.match(page.html, /data-item="result"/);
+      assert.match(page.text, /成品/);
+      assert.ok(page.html.includes('×' + count));
+    }
+  }
+});
+
+test('one item can be both brewing ingredient and fuel without doubling its cost', () => {
+  const { page, gem } = wiki(fence('crafting', 'type: brewing\ningredient: gem\nbase: stick\nfuel: 晶体'));
+  assert.equal(page.html.match(/data-item="gem"/g)?.length, 2);
+  assert.deepEqual(page.recipe, [{ item: 'gem', count: 1 }, { item: 'stick', count: 1 }]);
+  assert.deepEqual(gem.backlinks, ['page']);
+});
+
+test('smithing lists template, base and addition in slot order regardless of YAML order', () => {
+  const { page } = wiki(fence('crafting', 'type: smithing\naddition: result\ntemplate: 晶体\nbase: 木棍'));
+  assert.deepEqual(page.recipe, ['gem', 'stick', 'result'].map(item => ({ item, count: 1 })));
+  assert.match(page.html, /锻造台/);
+  assert.deepEqual([...page.html.matchAll(/data-item="([^"]+)"/g)].map(m => m[1]), ['gem', 'stick', 'result', 'page']);
+});
+
+test('stonecutting yields multiple items per input and respects the host recipe and Minecraft switch', () => {
+  const fields = 'type: stonecutting\ninput: gem\ncount: 2';
+  const named = fence('crafting', fields + '\nresult: 成品');
+  const { page, result } = wiki(named);
+  assert.deepEqual(page.recipe, []);
+  assert.deepEqual(result.backlinks, ['page']);
+  assert.match(page.html, /切石机/);
+  assert.match(page.html, /href="\/manual\/wiki\/result\/"/);
+  assert.match(page.html, /×2/);
+  const alternatives = fence('crafting', fields) + '\n\n' + fence('crafting', 'type: furnace\ninput: stick');
+  assert.deepEqual(wiki(alternatives).page.recipe, [{ item: 'gem', count: 1 }]);
+  const override = wiki('---\nrecipe: [{item: stick, count: 4}]\n---\n' + alternatives);
+  assert.deepEqual(override.page.recipe, [{ item: 'stick', count: 4 }]);
+  const disabled = wiki(named, false).page;
+  assert.match(disabled.html, /language-crafting/);
+  assert.deepEqual(disabled.links, []);
+});
+
+test('invalid workstation types, slots, references and yields identify the source fence', () => {
+  for (const body of [
+    'type: unknown\ningredients: [gem]', 'type: furnace\nfuel: gem', 'type: furnace\ninput: gem\nfuel: null',
+    'type: furnace\ninput: gem\nfuel: missing', 'type: furnace\ninput: gem\ningredients: [gem]',
+    'ingredients: [gem]\nfuel: stick', 'grid: [[gem, null], [null, null]]\ninput: gem',
+    'type: brewing\nbase: stick', 'type: brewing\ningredient: gem',
+    ...[0, 1.5, 4].map(n => 'type: brewing\ningredient: gem\nbase: stick\ncount: ' + n),
+    'type: smithing\nbase: gem\naddition: stick', 'type: smithing\ntemplate: gem\nbase: null\naddition: stick',
+    'type: stonecutting\ninput: [gem]', 'type: stonecutting\ninput: gem\nfuel: stick',
+  ]) {
+    const source = '# 示例\n\n' + fence('crafting', body);
+    assert.throws(() => wiki(source), /page\.md: 第 3 行 crafting/, body);
+  }
+});
+
 test('component diagnostics report the original line even after frontmatter and a heading', () => {
   const body = ['---', 'title: 示例', '---', '# 示例', '', '普通段落', '', '```crafting', 'ingredients: [missing]', '```'];
   assert.throws(() => wiki(body.join('\r\n')), /page\.md: 第 8 行 .*missing/);
