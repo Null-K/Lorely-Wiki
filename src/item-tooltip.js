@@ -1,5 +1,8 @@
 import './item-tooltip.css';
 import { entryIcon, escape as e, icon } from './icons.js';
+import { parseMinecraftText, renderTextRuns } from './minecraft-text.js';
+
+const messageLines = lines => lines.map(line => renderTextRuns(parseMinecraftText(line))).join('<br>');
 
 function itemDetails(entry, base, touch) {
   const { rarity, enchantments = [], lore = [], summary } = entry;
@@ -8,8 +11,8 @@ function itemDetails(entry, base, touch) {
       ${entryIcon(entry, base, { fallback: 'package' })}<strong>${e(entry.title)}</strong>
       ${rarity ? `<span>${e(rarity)}</span>` : ''}
     </div>
-    ${enchantments.length ? `<p class="item-enchantments">${enchantments.map(e).join('<br>')}</p>` : ''}
-    ${lore.length ? `<p class="item-lore">${lore.map(e).join('<br>')}</p>` : summary ? `<p>${e(summary)}</p>` : ''}
+    ${enchantments.length ? `<p class="item-enchantments">${messageLines(enchantments)}</p>` : ''}
+    ${lore.length ? `<p class="item-lore">${messageLines(lore)}</p>` : summary ? `<p>${e(summary)}</p>` : ''}
     ${stats.length ? `<dl>${stats.map(([key, value]) => `<div><dt>${e(key)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>` : ''}
     ${touch ? `<div class="item-tooltip-actions">
       <button type="button" aria-label="关闭物品预览">${icon('x', '', 17)}</button>

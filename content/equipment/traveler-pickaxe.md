@@ -8,7 +8,7 @@ sprite: sprites/traveler-pickaxe.png
 rarity: 史诗
 enchantments: [效率 IV, 耐久 III]
 lore:
-  - 矿道尽头，仍有星光。
+  - '矿道尽头，仍有<gradient:#94e6ff:#ffda8b>星光</gradient>。'
 stats:
   采掘等级: 钻石
   耐久度: 1561

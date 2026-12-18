@@ -84,6 +84,24 @@ recipe:
 - 修改提示框配色时，编辑 [src/item-tooltip.css](./src/item-tooltip.css) 顶部的 `.item-tooltip` 变量。`--tooltip-bg` 和 `--tooltip-border` 控制背景、边框，`--tooltip-rarity`、`--tooltip-enchantments`、`--tooltip-lore` 控制稀有度、附魔和物品描述的文字颜色。
 - 在 `command` 代码块内写单行指令，如 `/help`，或写 YAML。必填 `command`，以 `/` 开头。可选 `description`、`permission`、`cooldown` 为字符串，`args` 为参数名到说明的字符串映射。可用 `<必填>`、`[可选]` 标记参数。按实际插件配置写权限和冷却时间。
 
+#### Minecraft 彩色文本
+
+在词条或关于页用 `:mc[§6§l[向导]§r Fern]` 插入行内文字。方括号可以成对嵌套，单独的方括号写成 `\[`、`\]`。多行消息用 `mc-text` 代码块，也可写 `mc` 或 `minimessage`。两种颜色格式可以混用，完整示例见[彩色聊天与称号](./content/guides/colored-text.md)。
+
+````markdown
+```mc-text
+§6§l[向导] §r§fFern §8› §a集合！§r 主城东门见。
+<bold><gradient:#86efac:#7dd3fc>星光矿道</gradient></bold> · <gold>四人小队</gold>
+```
+````
+
+- 传统格式支持 `§` 和 `&`，包括下文 MOTD 列出的 RGB 写法、样式和重置。正文与物品提示框使用 Java 版规则。普通段落、行内代码、指令和其他代码块中的颜色标记按原文显示。
+- 支持 MiniMessage 的命名色、`<#55ff77>`、`<color:gold>`（别名 `colour`、`c`），以及 `bold/b`、`italic/i/em`、`underlined/u`、`strikethrough/st`。标签可嵌套，用同名结束标签恢复上一层样式。`<!bold>` 或 `<bold:false>` 关闭加粗，`<reset>` 重置，`<newline>` 和 `<br>` 换行。
+- `<gradient:red:gold:yellow>` 按字渐变，`<transition:red:gold:0.5>` 取一个过渡色，末尾可选相位范围为 -1 至 1。`<rainbow>` 支持反向和整数相位，如 `<rainbow:!2>`。这些颜色静态显示。
+- `\<` 显示字面量 `<`。`obfuscated/obf` 和 `§k` 保留可读文字。仅解析上述显示样式，`click`、`hover` 等不支持的标签按原文显示。消息内部不再解析 Markdown 或双链。
+- 物品的 `lore` 和 `enchantments` 每行可直接填颜色代码或标签，无需 `:mc[]`。建议用 YAML 单引号包围，如 `lore: ['&b矿道尽头，<gold>仍有星光。</gold>']`。每行样式独立，未指定颜色时沿用提示框配色。
+- 修改[彩色文本解析](./src/minecraft-text.js)或[样式](./src/minecraft-text.css)后运行 `node --test tests/minecraft-text.test.mjs tests/minecraft.test.mjs`。核对深浅主题的对比度、长句换行、纯文本摘要和搜索。
+
 #### 可视化配方
 
 每张配方使用一个 `crafting` 代码块。工作台配方省略 `type`，用 `grid` 指定 2×2 或 3×3 方阵，空格填 `null`。无序配方改用 `ingredients` 列出 1 至 9 个材料，重复材料逐格填写。两种写法互斥。
@@ -177,7 +195,7 @@ id: demo
 
 - 支持 `§0` 至 `§9`、`§a` 至 `§f`、RGB 写法 `§#55FF77` 和 `§x§5§5§F§F§7§7`。兼容常见插件的 `&a`、`&#55FF77` 等写法。优先使用 `§`，避免与普通文本中的 `&` 混淆。
 - `§l` 加粗，`§o` 斜体，`§r` 重置。Java 版 `§m` 为删除线、`§n` 为下划线，基岩版这两个代码表示材质颜色。`§k` 保留原文，不做随机闪烁。
-- [状态查询](./src/server-status.js) 优先读取 `motd.raw`，缺失或为空时回退到 `motd.clean`。修改[颜色解析](./src/motd.js)时只允许预定义样式和合法的六位十六进制颜色。使用 `textContent` 写入文字，忽略 `motd.html`，保留换行。
+- [状态查询](./src/server-status.js) 优先读取 `motd.raw`，缺失或为空时回退到 `motd.clean`。[公告渲染](./src/motd.js)也支持上述 MiniMessage 显示样式。只有 `<b>`、`<i>`、`<u>` 这类单字母标签时保留原文，可用 `<bold>` 等完整标签。仅允许预定义样式和六位十六进制颜色，使用 `textContent` 写入文字，忽略 `motd.html`，保留换行。
 - [服务器卡片样式](./src/server.css) 为彩色公告使用深色底板，并适当提亮过暗的文字。验证两种主题下的多行公告、颜色重置、基岩版扩展色，以及刷新后切回纯文本或离线时是否清除了旧样式。
 
 #### 玩家皮肤与团队

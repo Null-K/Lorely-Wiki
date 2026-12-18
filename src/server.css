@@ -82,21 +82,12 @@
   overflow: auto;
   scrollbar-width: thin;
 }
-/* A dark inset keeps white and yellow server text visible in the light theme. */
 .mc-server-motd.is-colored:not([hidden]) {
   padding: 10px 12px;
   max-height: calc(6.4em + 20px);
   border: 0;
   border-radius: 8px;
-  background: light-dark(#24282c, var(--canvas));
-  color: #f5f6f7;
   text-align: center;
-  text-shadow: 0 1px 1px #0009;
-}
-.mc-server-motd.is-colored span {
-  color: var(--motd-color, inherit);
-  /* Lift dark ink on the inset while retaining hue and bright colors. */
-  color: oklch(from var(--motd-color, currentColor) max(l, .6 + .1 * l) c h);
 }
 .mc-server-address {
   display: flex;

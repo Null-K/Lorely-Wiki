@@ -50,6 +50,7 @@
   font-size: 12px;
 }
 .item-tooltip p { margin: 9px 0 0; }
+.item-tooltip :is(.item-lore, .item-enchantments) { white-space: pre-wrap; }
 .item-tooltip .item-enchantments { color: var(--tooltip-enchantments); }
 .item-tooltip .item-lore { color: var(--tooltip-lore); font-style: italic; }
 .item-tooltip dl, .item-tooltip-actions {

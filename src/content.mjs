@@ -3,6 +3,7 @@ import path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { parse as parseYaml } from 'yaml';
 import { entryIcon } from './icons.js';
+import { parseMinecraftText, renderTextRuns } from './minecraft-text.js';
 import { renderCommand } from './command.mjs';
 import { renderCrafting } from './crafting.mjs';
 import { renderTrade } from './trade.mjs';
@@ -90,10 +91,54 @@ function headingId(text) {
 
 function inlineText(token) {
   return (token.children ?? []).map((child) => {
-    if (child.type === 'text' || child.type === 'code_inline' || child.type === 'image') return child.content;
+    if (child.type === 'text' || child.type === 'mc_text' || child.type === 'code_inline' || child.type === 'image') return child.content;
     if (child.type === 'softbreak' || child.type === 'hardbreak') return ' ';
     return '';
   }).join('').trim();
+}
+
+const plainText = runs => runs.map(run => run.text).join('');
+
+function installMinecraftTextRule(md) {
+  md.inline.ruler.before('link', 'mc_text', (state, silent) => {
+    if (!state.src.startsWith(':mc[', state.pos)) return false;
+    // Chat ranks such as [VIP] are part of the message, not Markdown links.
+    let depth = 1;
+    let message = '';
+    let pos = state.pos + 4;
+    while (pos < state.posMax) {
+      const char = state.src[pos++];
+      if (char === '\n') return false;
+      if (char === '\\' && pos < state.posMax && state.src[pos] !== '\n') {
+        const next = state.src[pos++];
+        message += next === '[' || next === ']' ? next : char + next;
+        continue;
+      }
+      if (char === '[') depth++;
+      if (char === ']' && --depth === 0) {
+        if (!message) return false;
+        state.pos = pos;
+        if (!silent) {
+          const token = state.push('mc_text', 'span', 0);
+          token.meta = parseMinecraftText(message);
+          token.content = plainText(token.meta);
+        }
+        return true;
+      }
+      message += char;
+    }
+    return false;
+  });
+  md.renderer.rules.mc_text = (tokens, index) =>
+    `<span class="mc-text mc-text-inline">${renderTextRuns(tokens[index].meta)}</span>`;
+  // Markdown-it only reads standard text tokens when generating image alt text.
+  md.inline.ruler2.push('mc_image_alt', ({ tokens }) => {
+    for (const token of tokens) {
+      if (token.type !== 'image' || !token.children.some(child => child.type === 'mc_text')) continue;
+      token.content = inlineText(token);
+      for (const child of token.children) if (child.type === 'mc_text') child.type = 'text';
+    }
+  });
 }
 
 function installWikiLinkRule(md, lookup, base, minecraft) {
@@ -148,11 +193,17 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
   installWikiLinkRule(md, lookup, base, minecraft);
   if (minecraft) {
+    installMinecraftTextRule(md);
     const fence = md.renderer.rules.fence;
     md.renderer.rules.fence = (tokens, index, ...args) => {
       const token = tokens[index];
       const kind = token.info.trim();
       try {
+        if (kind === 'mc-text' || kind === 'mc' || kind === 'minimessage') {
+          const runs = parseMinecraftText(token.content.replace(/\n$/, ''));
+          entry._searchTerms.add(plainText(runs));
+          return `<div class="mc-text mc-text-block">${renderTextRuns(runs)}</div>\n`;
+        }
         if (kind === 'command') return renderCommand(token.content);
         if (kind === 'skin') return renderSkin(token.content, base);
         if (kind === 'team') return renderTeam(token.content, base);
@@ -225,6 +276,7 @@ function createMarkdown(entry, lookup, base, minecraft, servers) {
   md.core.ruler.push('wiki_links_and_images', (state) => {
     for (const [index, block] of state.tokens.entries()) {
       if (block.type !== 'inline' || !block.children) continue;
+      if (minecraft && block.content.includes(':mc[')) entry._searchTerms.add(inlineText(block));
       if (!entry.summary && state.tokens[index - 1]?.type === 'paragraph_open') {
         entry.summary = inlineText(block).replace(/\s+/g, ' ').trim();
       }
@@ -287,8 +339,10 @@ function stripLeadingH1(body) {
   return lines.slice(first.map[1]).join('\n').trim();
 }
 
-function inferTitle(body) {
-  const tokens = new MarkdownIt({ html: false }).parse(body, {});
+function inferTitle(body, minecraft) {
+  const md = new MarkdownIt({ html: false });
+  if (minecraft) installMinecraftTextRule(md);
+  const tokens = md.parse(body, {});
   const index = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1');
   return index >= 0 ? inlineText(tokens[index + 1]) : '';
 }
@@ -353,8 +407,7 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
     const key = slug.toLocaleLowerCase();
     if (bySlug.has(key)) fail(file, `duplicate slug "${slug}" (also used by ${bySlug.get(key).file})`);
     const rawTitle = stringField(data, 'title', file);
-    const firstH1 = inferTitle(body);
-    const title = rawTitle || firstH1 || slug;
+    const title = rawTitle || inferTitle(body, minecraft) || slug;
     const summary = stringField(data, 'summary', file);
     const tags = stringList(data, 'tags', file);
     const aliases = stringList(data, 'aliases', file);
@@ -398,6 +451,9 @@ export function loadWiki({ dir, categories, base = '/', minecraft = true, server
 
   for (const entry of entries) {
     entry._searchTerms = new Set();
+    for (const line of [...(entry.lore ?? []), ...(entry.enchantments ?? [])]) {
+      if (/[§&<]/.test(line)) entry._searchTerms.add(plainText(parseMinecraftText(line)));
+    }
     const md = createMarkdown(entry, lookup, base, minecraft, servers);
     entry.html = md.render(entry.text);
     if (entry._drops) {

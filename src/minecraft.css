@@ -4,6 +4,7 @@
 @import url('./skin.css');
 @import url('./trade.css');
 @import url('./item-relations.css');
+@import url('./minecraft-text.css');
 
 .prose .mc-item {
   padding: 2px 4px;
